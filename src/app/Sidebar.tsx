@@ -105,7 +105,7 @@ interface TreeProps {
   onSftpConnect?: (c: ConnectionConfig) => void;
   onRefresh?: () => void;
   open: boolean;
-  t: (k: string, p?: any) => string;
+  t: (k: string, p?: Record<string, string | number>) => string;
 }
 
 /** 连接树：按分组展示已保存的配置，支持展开/折叠/右键菜单 */
@@ -122,7 +122,7 @@ const ConnectionTree: React.FC<TreeProps> = ({ configs, onConnect, onDelete, onE
   if (expanded.size === 0 && groups.size > 0) setExpanded(new Set(groups.keys()));
 
   // 展开/折叠分组
-  const toggle = (name: string) => setExpanded((p) => { const n = new Set(p); n.has(name) ? n.delete(name) : n.add(name); return n; });
+  const toggle = (name: string) => setExpanded((p) => { const n = new Set(p); if (n.has(name)) { n.delete(name); } else { n.add(name); } return n; });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>

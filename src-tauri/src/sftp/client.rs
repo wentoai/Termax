@@ -1,14 +1,21 @@
 //! SFTP 客户端操作函数
 //! 每个函数建立独立的 SSH+SFTP 连接，执行文件操作后保持连接由 drop 自动关闭。
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use futures::stream::{self, StreamExt};
 use russh::client;
 use russh_sftp::client::SftpSession;
+use russh_sftp::protocol::FileType;
 use serde::Serialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::dirsize::{
+    DirSizeResult, DIR_SIZE_IO_CONCURRENCY, DIR_SIZE_MAX_DEPTH, DIR_SIZE_MAX_ENTRIES,
+    DIR_SIZE_TIMEOUT_MS,
+};
 use crate::error::{AppError, CmdResult};
 use crate::ssh::config::ConnectionConfig;
 use crate::storage::credential_store;
@@ -178,6 +185,137 @@ pub async fn list_directory(
     });
 
     Ok(files)
+}
+
+// ═══════════════════════ 目录大小计算 ═══════════════════════
+
+/// 目录大小计算的共享状态（跨并发子任务传递）
+struct DirSizeGuard {
+    size: AtomicU64,
+    entries: AtomicU64,
+    deadline: Instant,
+    max_entries: u64,
+    max_depth: u32,
+    cancelled: AtomicBool,
+}
+
+impl DirSizeGuard {
+    /// 是否允许继续扫描（超时 / 被取消时返回 false）
+    fn can_continue(&self) -> bool {
+        !self.cancelled.load(Ordering::SeqCst) && Instant::now() < self.deadline
+    }
+
+    /// 标记停止，其他并发子任务在下一轮检查时退出
+    fn stop(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+}
+
+/// 虚拟文件系统目录（Linux /proc /sys /dev、FreeBSD /proc 等）：
+/// 条目 size 为内核提供值（如设备块大小），并非真实占用，递归时跳过以防止
+/// 出现 131072GB 之类的异常结果，与 du 工具对虚拟文件系统的保守行为一致。
+const VIRTUAL_VFS_DIRS: [&str; 3] = ["/proc", "/sys", "/dev"];
+
+/// 递归遍历一个远程子目录：把子文件大小累加进 guard，继续展开子目录
+fn walk_dir_size<'a>(
+    session: &'a SftpSession,
+    dir: String,
+    guard: Arc<DirSizeGuard>,
+    depth: u32,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+    Box::pin(async move {
+        if depth > guard.max_depth {
+            guard.stop();
+            return;
+        }
+        if !guard.can_continue() {
+            return;
+        }
+        // 跳过虚拟文件系统：/proc 等目录的 size 无真实含义（如设备块大小）
+        if VIRTUAL_VFS_DIRS.iter().any(|v| dir == *v) {
+            return;
+        }
+
+        // 单个目录读取失败（权限、被删等）直接跳过，不中断整体扫描
+        let rd = match session.read_dir(&dir).await {
+            Ok(rd) => rd,
+            Err(_) => return,
+        };
+
+        let mut subdirs: Vec<String> = Vec::new();
+        for entry in rd {
+            if !guard.can_continue() {
+                break;
+            }
+            guard.entries.fetch_add(1, Ordering::Relaxed);
+            if guard.entries.load(Ordering::Relaxed) > guard.max_entries {
+                guard.stop();
+                break;
+            }
+            let meta = entry.metadata();
+            match meta.file_type() {
+                FileType::Dir => subdirs.push(join_path(&dir, &entry.file_name())),
+                // 符号链接不跟随、不计数（与 du 语义一致，防环路）
+                FileType::Symlink => {}
+                // 仅常规文件计入；Other 指设备/套接字/管道等系统对象，
+                // size 可能是设备块大小等虚假大值，一律跳过
+                FileType::File => {
+                    guard.size.fetch_add(meta.size.unwrap_or(0), Ordering::Relaxed);
+                }
+                FileType::Other => {}
+            }
+        }
+
+        if subdirs.is_empty() || !guard.can_continue() {
+            return;
+        }
+
+        // 受 DIR_SIZE_IO_CONCURRENCY 限制并发遍历子目录，
+        // 避免大目录时并发 read_dir 淹没服务器 / 本地内存
+        stream::iter(subdirs)
+            .map(|sd| {
+                let inner = guard.clone();
+                walk_dir_size(session, sd, inner, depth + 1)
+            })
+            .buffer_unordered(DIR_SIZE_IO_CONCURRENCY)
+            .collect::<Vec<()>>()
+            .await;
+    })
+}
+
+/// 计算远程目录的逻辑大小（递归累加子文件 size）。
+///
+/// 语义说明：
+/// - 与 `du -shB1` 不同的点：统计的是文件 size 之和而非磁盘块占用，
+///   与文件列表展示口径自洽，且无需逐文件 stat。
+/// - 安全约束：max_depth / max_entries / 超时三重硬限制，
+///   超限返回已累计的部分结果并标记 incomplete。
+/// - 符号链接一律跳过。使用方（前端）遇到 incomplete 时显示 "≥" 前缀。
+pub async fn calc_dir_size(
+    config: &ConnectionConfig,
+    path: &str,
+) -> CmdResult<DirSizeResult> {
+    let (_handle, session, cwd) = connect_sftp(config, path).await?;
+    let session = Arc::new(session);
+
+    let start = Instant::now();
+    let guard = Arc::new(DirSizeGuard {
+        size: AtomicU64::new(0),
+        entries: AtomicU64::new(0),
+        deadline: start + Duration::from_millis(DIR_SIZE_TIMEOUT_MS),
+        max_entries: DIR_SIZE_MAX_ENTRIES,
+        max_depth: DIR_SIZE_MAX_DEPTH,
+        cancelled: AtomicBool::new(false),
+    });
+
+    walk_dir_size(&session, cwd, guard.clone(), 0).await;
+
+    Ok(DirSizeResult {
+        size: guard.size.load(Ordering::Relaxed),
+        incomplete: guard.cancelled.load(Ordering::SeqCst),
+        entries_scanned: guard.entries.load(Ordering::Relaxed),
+        ms: start.elapsed().as_millis() as u64,
+    })
 }
 
 /// 读取远程文件全部内容为 UTF-8 字符串

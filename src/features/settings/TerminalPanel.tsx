@@ -19,14 +19,14 @@ export const TerminalPanel: React.FC<PanelProps> = ({ t, draft, setD, fonts }) =
         <div className="flex gap-2 items-center">
           <div className="flex-1"><Sel value={draft.terminalFont} options={fonts.map((f) => ({ value: f.label, label: f.label }))} onChange={(v) => setD('terminalFont', v)} /></div>
           <div className="flex items-center gap-0.5 shrink-0">
-            <Button variant="outline" size="icon-sm" onClick={() => setD('fontSize', draft.fontSize - 1)}>−</Button>
+            <Button variant="soft" size="icon" className="h-9 w-9" onClick={() => setD('fontSize', draft.fontSize - 1)}>−</Button>
             <Input
               type="number" min={10} max={24}
               value={draft.fontSize}
               onChange={(e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) setD('fontSize', Math.max(10, Math.min(24, v))); }}
-              className="w-14 text-center h-8 text-xs"
+              className="w-14 text-center h-9 text-xs"
             />
-            <Button variant="outline" size="icon-sm" onClick={() => setD('fontSize', draft.fontSize + 1)}>+</Button>
+            <Button variant="soft" size="icon" className="h-9 w-9" onClick={() => setD('fontSize', draft.fontSize + 1)}>+</Button>
           </div>
         </div>
       </Section>
@@ -48,6 +48,7 @@ export const TerminalPanel: React.FC<PanelProps> = ({ t, draft, setD, fonts }) =
       </Section>
       <Section label={t('settings.scrollbackLines')}>
         <Input
+          className="text-xs"
           type="number" min={500} max={50000} step={500}
           value={draft.scrollbackLines}
           onChange={(e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) setD('scrollbackLines', Math.max(500, Math.min(50000, v))); }}
@@ -75,6 +76,7 @@ export const TerminalPanel: React.FC<PanelProps> = ({ t, draft, setD, fonts }) =
           <Sel value={draft.localShellPath || shells[0]?.path || ''} options={shells.map((s) => ({ value: s.path, label: s.name }))} onChange={(v) => setD('localShellPath', v)} />
         ) : (
           <Input
+            className="text-xs"
             placeholder={t('manager.shellPath')}
             value={draft.localShellPath}
             onChange={(e) => setD('localShellPath', e.target.value)}
@@ -84,6 +86,7 @@ export const TerminalPanel: React.FC<PanelProps> = ({ t, draft, setD, fonts }) =
       <Section label={t('settings.editorCommand')}>
         <div>
           <Input
+            className="text-xs"
             placeholder={t('settings.editorCommandPlaceholder')}
             value={draft.editorCommand || ''}
             onChange={(e) => setD('editorCommand', e.target.value)}
@@ -94,6 +97,7 @@ export const TerminalPanel: React.FC<PanelProps> = ({ t, draft, setD, fonts }) =
       <Section label={t('settings.downloadPath')}>
         <div>
           <Input
+            className="text-xs"
             placeholder={t('settings.downloadPathPlaceholder')}
             value={draft.downloadPath || ''}
             onChange={(e) => setD('downloadPath', e.target.value)}

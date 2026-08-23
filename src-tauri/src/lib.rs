@@ -3,6 +3,7 @@
 //! 分层架构：commands/（薄命令层）→ 业务层 → storage/（持久化层）。
 
 mod commands;
+mod dirsize;
 mod error;
 mod local;
 mod monitor;
@@ -18,10 +19,10 @@ use commands::config_cmd::{delete_config, delete_config_by_id, load_configs, sav
 use commands::credential_cmd::{list_credentials, save_credential, update_credential, delete_credential, get_credential_secret, check_credential_usage, pick_file, pick_key_file};
 use commands::debug_cmd::save_log_file;
 use commands::edit_cmd::{sftp_start_edit, sftp_stop_edit, sftp_list_edits};
-use commands::sftp_cmd::{sftp_cancel_transfer, sftp_create_dir, sftp_delete_entry, sftp_download_chunked, sftp_download_file, sftp_download_to_downloads, sftp_get_stat, sftp_list_files, sftp_read_file, sftp_rename, sftp_upload_chunked, sftp_upload_file, sftp_write_file};
+use commands::sftp_cmd::{sftp_calc_dir_size, sftp_cancel_transfer, sftp_create_dir, sftp_delete_entry, sftp_download_chunked, sftp_download_file, sftp_download_to_downloads, sftp_get_stat, sftp_list_files, sftp_read_file, sftp_rename, sftp_upload_chunked, sftp_upload_file, sftp_write_file};
 use commands::local_cmd::LocalAppState;
 use commands::font_cmd::detect_fonts;
-use commands::local_cmd::{connect_local, connect_wsl, detect_shells_list, detect_wsl_distros, disconnect_local, local_list_files, resize_local, send_local_input};
+use commands::local_cmd::{connect_local, connect_wsl, detect_shells_list, detect_wsl_distros, disconnect_local, local_calc_dir_size, local_create_dir, local_create_file, local_delete, local_list_files, local_rename, resize_local, send_local_input};
 use commands::monitor_cmd::{monitor_exec, monitor_fetch};
 use commands::forward_cmd::{start_port_forward, stop_port_forward, list_port_forwards, PortForwardState};
 use commands::ssh_cmd::AppState;
@@ -60,6 +61,11 @@ pub fn run() {
             send_local_input,
             resize_local,
             local_list_files,
+            local_calc_dir_size,
+            local_create_dir,
+            local_create_file,
+            local_rename,
+            local_delete,
             monitor_fetch,
             monitor_exec,
             save_config,
@@ -86,6 +92,7 @@ pub fn run() {
             sftp_rename,
             sftp_create_dir,
             sftp_get_stat,
+            sftp_calc_dir_size,
             start_port_forward,
             stop_port_forward,
             list_port_forwards,

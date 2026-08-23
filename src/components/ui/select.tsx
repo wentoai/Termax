@@ -79,7 +79,7 @@ function SelectTrigger({ className, children, ...props }: SelectTriggerProps) {
       aria-expanded={open}
       onClick={() => setOpen(!open)}
       className={cn(
-        "flex w-full items-center justify-between gap-2 h-9 rounded-(--tx-radius-md) border border-(--tx-border-light) bg-transparent px-3 py-2 text-sm text-(--tx-text-primary) whitespace-nowrap transition-colors outline-none select-none cursor-pointer hover:bg-(--tx-bg-hover) focus-visible:border-(--tx-border-focus) focus-visible:ring-2 focus-visible:ring-(--tx-border-focus)/20 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex w-full items-center justify-between gap-2 h-9 rounded-(--tx-radius-md) bg-(--tx-bg-surface) px-3 py-2 text-sm text-(--tx-text-primary) whitespace-nowrap transition-colors outline-none select-none cursor-pointer hover:bg-(--tx-bg-hover) focus-visible:ring-2 focus-visible:ring-(--tx-border-focus)/30 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}

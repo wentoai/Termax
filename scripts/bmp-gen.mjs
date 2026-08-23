@@ -9,38 +9,6 @@
  */
 import { writeFileSync, mkdirSync } from 'fs'
 
-// BMP 24-bit writer
-function bmp(width, height, fill) {
-  const rowSize = Math.ceil((width * 3) / 4) * 4
-  const pixelData = Buffer.alloc(rowSize * height, 0)
-  const r = parseInt(fill.slice(0,2), 16)
-  const g = parseInt(fill.slice(2,4), 16)
-  const b = parseInt(fill.slice(4,6), 16)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const off = y * rowSize + x * 3
-      pixelData[off] = b     // BMP is BGR
-      pixelData[off + 1] = g
-      pixelData[off + 2] = r
-    }
-  }
-  const fileSize = 54 + pixelData.length
-  const buf = Buffer.alloc(fileSize)
-  // BMP header
-  buf.write('BM', 0)
-  buf.writeUInt32LE(fileSize, 2)
-  buf.writeUInt32LE(54, 10) // data offset
-  buf.writeUInt32LE(40, 14) // DIB header size
-  buf.writeInt32LE(width, 18)
-  buf.writeInt32LE(height, 22)
-  buf.writeUInt16LE(1, 26)  // planes
-  buf.writeUInt16LE(24, 28) // bpp
-  buf.writeUInt32LE(pixelData.length, 34) // image size
-  // pixel data (BMP stores bottom-to-top)
-  pixelData.copy(buf, 54)
-  return buf
-}
-
 // 带左侧强调色条的 BMP
 function bmpWithAccent(width, height, bg, accent) {
   const rowSize = Math.ceil((width * 3) / 4) * 4

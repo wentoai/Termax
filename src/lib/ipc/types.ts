@@ -69,6 +69,18 @@ export interface SftpEntry {
   group: string | null;
 }
 
+/** 目录大小计算结果（Rust dirsize::DirSizeResult） */
+export interface DirSizeResult {
+  /** 递归累加的逻辑字节数（未完成时为当前累计值） */
+  size: number;
+  /** 是否因超时/条目上限/深度上限而部分完成 */
+  incomplete: boolean;
+  /** 扫描到的条目数量 */
+  entries_scanned: number;
+  /** 计算耗时（毫秒） */
+  ms: number;
+}
+
 /** SFTP 传输方向 */
 export type TransferDirection = 'upload' | 'download';
 

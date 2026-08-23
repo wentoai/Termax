@@ -30,7 +30,7 @@ export const SftpDeleteDialog: React.FC<SftpDeleteDialogProps> = ({ target, onCa
           <AlertDialogDescription>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', borderRadius: 'var(--tx-radius-sm)', background: 'var(--tx-bg-base)', marginTop: 4 }}>
               <Icon icon={target.is_dir ? 'solar:folder-linear' : 'solar:file-linear'} width={16} height={16} color={target.is_dir ? 'var(--tx-accent-default)' : 'var(--tx-text-tertiary)'} />
-              <span style={{ fontSize: 12, color: 'var(--tx-text-primary)', wordBreak: 'break-all' }}>{target.name}</span>
+              <span style={{ fontSize: 'var(--tx-font-size-sm)', color: 'var(--tx-text-primary)', wordBreak: 'break-all' }}>{target.name}</span>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

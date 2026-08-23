@@ -257,7 +257,7 @@ export const CredentialForm: React.FC<CredentialFormProps> = ({ credential, onSa
 
       {/* 操作按钮 */}
       <div className="flex justify-end gap-2 pt-2">
-        <Button variant="outline" size="sm" onClick={onCancel}>
+        <Button variant="soft" size="sm" onClick={onCancel}>
           {t('credential.cancel')}
         </Button>
         <Button size="sm" onClick={handleSave}>

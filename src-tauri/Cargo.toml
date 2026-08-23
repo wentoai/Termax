@@ -1,6 +1,6 @@
 [package]
 name = "termax"
-version = "0.1.4"
+version = "0.1.5"
 description = "Termax - A modern SSH terminal"
 authors = ["you"]
 license = ""
@@ -44,6 +44,9 @@ russh = { version = "0.60", default-features = false, features = ["ring"] }
 # SFTP
 russh-sftp = "2.1"
 
+# 异步流处理（目录大小计算的并发遍历）
+futures = "0.3"
+
 # UUID generation
 uuid = { version = "1", features = ["v4"] }
 
@@ -65,3 +68,7 @@ rusqlite = { version = "0.40.0", features = ["bundled"] }
 font-kit = "0.14"
 tauri-plugin-clipboard-manager = "2.3.2"
 rfd = "0.15"
+
+# Windows 注册表（资源管理器"显示隐藏文件"设置）
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

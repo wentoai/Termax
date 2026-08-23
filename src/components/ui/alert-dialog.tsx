@@ -154,7 +154,7 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  variant = "outline",
+  variant = "soft",
   size = "default",
   ...props
 }: AlertDialogPrimitive.Close.Props &

@@ -64,7 +64,7 @@ export const QuickPanel: React.FC<QuickPanelProps> = ({ open, onClose, onNewSSH,
       <div onClick={(e) => e.stopPropagation()} style={panel}>
         {/* Search */}
         <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--tx-border-light)' }}>
-          <div className="flex items-center gap-1.5 bg-(--tx-bg-base) rounded-(--tx-radius-md) px-2.5 py-1 border border-(--tx-border-light) focus-within:border-(--tx-border-focus) focus-within:ring-2 focus-within:ring-(--tx-border-focus)/20 transition-colors">
+          <div className="flex items-center gap-1.5 bg-(--tx-bg-base) rounded-(--tx-radius-md) px-2.5 py-1 focus-within:ring-2 focus-within:ring-(--tx-border-focus)/30 transition-colors">
             <Icon icon="solar:magnifer-linear" width={14} height={14} color="var(--tx-text-tertiary)" />
             <Input placeholder={t('quick.search')} value={search} onChange={(e) => setSearch(e.target.value)}
               autoFocus className="flex-1 h-7 border-none bg-transparent shadow-none focus-visible:ring-0 focus-visible:outline-none" />

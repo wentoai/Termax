@@ -90,7 +90,7 @@ export const TransferHistoryPanel = React.memo(function TransferHistoryPanel({
         borderRadius: 'var(--tx-radius-lg)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
         overflow: 'hidden', zIndex: 30,
-        fontSize: 12,
+        fontSize: 'var(--tx-font-size-sm)',
         animation: 'tx-fade-in 0.12s ease-out',
       }}
     >
@@ -101,7 +101,7 @@ export const TransferHistoryPanel = React.memo(function TransferHistoryPanel({
           display: 'flex', alignItems: 'center', gap: 6,
           padding: '6px 10px',
           borderBottom: '1px solid var(--tx-border-light)',
-          fontSize: 11, fontWeight: 600,
+          fontSize: 'var(--tx-font-size-xs)', fontWeight: 600,
           color: 'var(--tx-text-tertiary)',
           textTransform: 'uppercase', letterSpacing: '0.5px',
           cursor: 'grab', userSelect: 'none', flexShrink: 0,
@@ -115,7 +115,7 @@ export const TransferHistoryPanel = React.memo(function TransferHistoryPanel({
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {transferring.length > 0 && (
           <>
-            <div style={{ fontSize: 9, color: 'var(--tx-text-tertiary)', padding: '4px 2px 2px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <div style={{ fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)', padding: '4px 2px 2px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               {t('transfer.activeTransfers')} ({transferring.length})
             </div>
             {transferring.map((item) => (
@@ -128,7 +128,7 @@ export const TransferHistoryPanel = React.memo(function TransferHistoryPanel({
         {/* 历史记录区段 */}
         {history.length > 0 && (
           <>
-            <div style={{ fontSize: 9, color: 'var(--tx-text-tertiary)', padding: '4px 2px 2px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <div style={{ fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)', padding: '4px 2px 2px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               {t('transfer.history')} ({history.length})
             </div>
             {history.map((record) => (
@@ -160,7 +160,7 @@ export const TransferHistoryPanel = React.memo(function TransferHistoryPanel({
             onClick={clearHistory}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              color: 'var(--tx-text-tertiary)', fontSize: 10, padding: '2px 6px',
+              color: 'var(--tx-text-tertiary)', fontSize: 'var(--tx-font-size-xs)', padding: '2px 6px',
             }}
           >
             {t('transfer.clearAll')}
@@ -197,7 +197,7 @@ const ActiveTransferRow = React.memo(function ActiveTransferRow({
 
   return (
     <div style={{ padding: '3px 4px', borderRadius: 'var(--tx-radius-sm)', background: 'var(--tx-bg-hover)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: 'var(--tx-text-secondary)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-secondary)' }}>
         <Icon
           icon={item.direction === 'upload' ? 'solar:upload-linear' : 'solar:download-linear'}
           width={16} height={16}
@@ -206,7 +206,7 @@ const ActiveTransferRow = React.memo(function ActiveTransferRow({
         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {item.name}
         </span>
-        <span style={{ fontSize: 9, whiteSpace: 'nowrap' }}>{pct}%</span>
+        <span style={{ fontSize: 'var(--tx-font-size-xs)', whiteSpace: 'nowrap' }}>{pct}%</span>
         <button
           onClick={() => onCancel(item.id)}
           title={t('transfer.cancel')}
@@ -217,7 +217,7 @@ const ActiveTransferRow = React.memo(function ActiveTransferRow({
           <Icon icon="solar:stop-circle-linear" width={16} height={16} />
         </button>
       </div>
-      <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--tx-text-tertiary)' }}>
+      <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)' }}>
         <div style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', background: 'var(--tx-bg-base)' }}>
           <div style={{
             width: `${Math.min(pct, 100)}%`, height: '100%',
@@ -259,7 +259,7 @@ const HistoryRow = React.memo(function HistoryRow({
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 6,
-      padding: '3px 4px', fontSize: 10, color: 'var(--tx-text-secondary)',
+      padding: '3px 4px', fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-secondary)',
       borderRadius: 'var(--tx-radius-sm)',
     }}>
       <Icon
@@ -282,7 +282,7 @@ const HistoryRow = React.memo(function HistoryRow({
         <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {record.name}
         </div>
-        <div style={{ display: 'flex', gap: 4, fontSize: 9, color: 'var(--tx-text-tertiary)', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 4, fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)', flexWrap: 'wrap' }}>
           <span>{formatSize(record.totalBytes)}</span>
           {elapsedStr && <span>{elapsedStr}</span>}
           {record.localPath && <span>{t('transfer.savedTo', { path: record.localPath })}</span>}

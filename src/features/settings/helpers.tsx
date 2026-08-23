@@ -49,11 +49,38 @@ export const InfoRow: React.FC<{ label: string; value: string }> = ({ label, val
   </div>
 );
 
+/** 设置草稿结构（与 settingsStore 持久化字段对齐） */
+export interface PanelDraft {
+  appTheme: string;
+  manualTheme: string;
+  terminalThemeDark: string;
+  terminalThemeLight: string;
+  locale: string;
+  uiFontFamily: string;
+  terminalFont: string;
+  terminalFontFallback: string;
+  fontSize: number;
+  cursorStyle: string;
+  cursorBlink: boolean;
+  scrollbackLines: number;
+  scrollbarStyle: string;
+  copyOnSelect: boolean;
+  rightClickAction: string;
+  enableWebLinks: boolean;
+  confirmTabClose: boolean;
+  rememberWindowSize: boolean;
+  sidebarWidth: number;
+  localShellPath: string;
+  editorCommand: string;
+  downloadPath: string;
+  debugMode: boolean;
+}
+
 /** 设置面板通用属性 */
 export interface PanelProps {
-  t: (k: string, p?: any) => string;
-  draft: Record<string, any>;
-  setD: (k: string, v: any) => void;
+  t: (k: string, params?: Record<string, string | number>) => string;
+  draft: PanelDraft;
+  setD: (k: string, v: PanelDraft[keyof PanelDraft]) => void;
   fonts: FontInfo[];
   themeOptions: { value: string; label: string }[];
 }

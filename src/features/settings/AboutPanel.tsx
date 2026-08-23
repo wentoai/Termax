@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { open } from '@tauri-apps/plugin-shell';
+import type { DownloadEvent } from '@tauri-apps/plugin-updater';
 import { useI18n } from '@/i18n';
 import appLogo from '@/assets/app-ico.png';
 import { Section, InfoRow } from './helpers';
@@ -13,7 +14,7 @@ import xtermPkg from '../../../node_modules/@xterm/xterm/package.json';
 interface Update {
   version: string;
   body?: string | null;
-  downloadAndInstall: (onEvent?: (event: any) => void) => Promise<void>;
+  downloadAndInstall: (onEvent?: (event: DownloadEvent) => void) => Promise<void>;
 }
 
 const TECH_STACK = [
@@ -97,7 +98,7 @@ export const AboutPanel: React.FC = () => {
       <div style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
         padding: '16px 12px', borderRadius: 'var(--tx-radius-md)',
-        background: 'var(--tx-bg-surface)', border: '1px solid var(--tx-border-light)',
+        background: 'var(--tx-bg-surface)',
       }}>
         <img src={appLogo} alt="Termax" style={{ width: 48, height: 48, borderRadius: 'var(--tx-radius-md)' }} />
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--tx-text-primary)' }}>Termax</div>
@@ -213,7 +214,7 @@ const UpdateDialog: React.FC<{
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '8px 16px 12px', borderTop: '1px solid var(--tx-border-light)' }}>
           <button onClick={onClose}
             style={{
-              padding: '6px 14px', borderRadius: 'var(--tx-radius-md)', border: '1px solid var(--tx-border-light)',
+              padding: '6px 14px', borderRadius: 'var(--tx-radius-md)', border: 'none',
               background: 'var(--tx-bg-surface)', color: 'var(--tx-text-primary)', cursor: 'pointer', fontSize: 12,
             }}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--tx-bg-hover)'; }}

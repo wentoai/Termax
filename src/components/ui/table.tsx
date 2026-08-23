@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils"
 
 function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-auto px-1">
+    <div className="w-full h-full overflow-auto px-1">
       <table
-        className={cn("w-full caption-bottom text-sm table-fixed border-separate", className)}
-        style={{ borderSpacing: '0 4px' }}
+        className={cn("w-full caption-bottom text-xs table-fixed border-separate", className)}
+        style={{ borderSpacing: '0 2px' }}
         {...props}
       />
     </div>
@@ -48,7 +48,7 @@ function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
 function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("px-3 py-2 align-middle has-[[role=checkbox]]:pr-0", className)}
+      className={cn("px-2 py-1 align-middle has-[[role=checkbox]]:pr-0", className)}
       {...props}
     />
   )

@@ -122,7 +122,7 @@ export const TerminalTab = React.memo(function TerminalTab({ tabId, tabType, con
     t.options.cursorStyle = cursorStyle;
     t.options.cursorBlink = cursorBlink;
     t.options.scrollback = scrollbackLines;
-    (t.options as any).copyOnSelect = copyOnSelect;
+    (t.options as typeof t.options & { copyOnSelect?: boolean }).copyOnSelect = copyOnSelect;
   }, [cursorStyle, cursorBlink, scrollbackLines, copyOnSelect]);
 
   useEffect(() => {
@@ -288,10 +288,7 @@ export const TerminalTab = React.memo(function TerminalTab({ tabId, tabType, con
             <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={() => setShowSearch(true)}><Icon icon="solar:magnifer-linear" width={16} height={16} /></Button>} />
             <TooltipContent>{getMessage('terminal.search')}</TooltipContent>
           </Tooltip>
-          {config && onSftpConnect && <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={() => onSftpConnect(config)}><Icon icon="solar:folder-with-files-linear" width={16} height={16} /></Button>} />
-            <TooltipContent>{getMessage('terminal.sftp')}</TooltipContent>
-          </Tooltip>}
+          {config && onSftpConnect && null}
           <Tooltip>
             <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={() => reconnectRef.current?.()}><Icon icon="solar:refresh-linear" width={16} height={16} /></Button>} />
             <TooltipContent>{getMessage('titleBar.reconnect')}</TooltipContent>

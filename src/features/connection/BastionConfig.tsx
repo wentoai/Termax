@@ -121,7 +121,7 @@ export const BastionConfig: React.FC<BastionConfigProps> = ({ value, onChange })
         </DialogContent>
       </Dialog>
 
-      <Button variant="outline" className="self-start mt-auto border-dashed" onClick={() => setShowForm(true)}>
+      <Button variant="soft" className="self-start mt-auto" onClick={() => setShowForm(true)}>
         <Icon icon="solar:add-circle-linear" width={16} height={16} />
         {t('bastion.addHost')}
       </Button>
@@ -145,7 +145,7 @@ const BastionForm: React.FC<{
   const [authType, setAuthType] = useState<AuthType>(() => {
     if (!initial) return 'none';
     if (initial.auth_method && 'Credential' in initial.auth_method) return 'credential';
-    if (initial.auth_method && 'Password' in initial.auth_method && (initial.auth_method as any).Password) return 'password';
+    if (initial.auth_method && 'Password' in initial.auth_method && (initial.auth_method as { Password: string }).Password) return 'password';
     return 'none';
   });
   const [password, setPassword] = useState(() => {
@@ -217,7 +217,7 @@ const BastionForm: React.FC<{
       {authType === 'password' && <FormRow label={t('bastion.password')}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('bastion.passwordPlaceholder')} /></FormRow>}
 
       <div className="flex gap-2 justify-end mt-2">
-        <Button variant="outline" onClick={onCancel}>{t('manager.cancel')}</Button>
+        <Button variant="soft" onClick={onCancel}>{t('manager.cancel')}</Button>
         <Button onClick={handleSave}>{isEditing ? t('forward.save') : t('forward.add')}</Button>
       </div>
     </div>

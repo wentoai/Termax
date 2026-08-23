@@ -3,7 +3,7 @@
  * 双面板布局：左侧默认本地文件（可加远程标签），右侧远程主机标签。
  * 面板顶部使用标签栏（仿 TitleBar 风格），不再使用下拉选择器。
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { Server } from 'lucide-react';
 import { ipc, events } from '@/lib/ipc';
@@ -14,7 +14,6 @@ import { useTerminalStore, type TerminalStore } from '@/stores/terminalStore';
 import { useTransferHistoryStore } from '@/stores/transferHistoryStore';
 import { useSftpStore, type PaneTab, type SftpStoreState } from '@/stores/sftpStore';
 import { SftpPane } from './SftpPane';
-import { SftpDeleteDialog } from './SftpDeleteDialog';
 import { TransferHistoryPanel } from './TransferHistoryPanel';
 import type { TransferItem } from './SftpTransferPanel';
 
@@ -23,11 +22,10 @@ interface FileEntry { name: string; path: string; is_dir: boolean; size: number;
 export interface SftpWorkspaceProps {
   config?: ConnectionConfig; // 可选：初始远程主机配置
   visible: boolean;
-  mode?: 'side' | 'tab';
   tabId?: string;
 }
 
-export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialConfig, visible, mode = 'side', tabId }) => {
+export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialConfig, visible, tabId }) => {
   const { t } = useI18n();
   const setConnected = useTerminalStore((s: TerminalStore) => s.setConnected);
   const leftTabs = useSftpStore((s: SftpStoreState) => s.leftTabs);
@@ -43,9 +41,64 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
   const [showTransferHistory, setShowTransferHistory] = useState(false);
   const [activeEdits, setActiveEdits] = useState<Array<{ id: string; path: string }>>([]);
-  const [deleteTarget, setDeleteTarget] = useState<FileEntry | null>(null);
   const [savedConfigs, setSavedConfigs] = useState<ConnectionConfig[]>([]);
 
+  // ── 双面板 props 稳定回调（SftpPane 已 memo：widget props 引用必须稳定，否则面板逃逸 memo） ──
+  const handleShowHistory = useCallback(() => setShowTransferHistory(true), []);
+  const handleCwdChange = useCallback((side: 'left' | 'right', cwd: string) => {
+    // 同值不更新引用：避免 loadDir 重播时 paneCwd 引用变化 → getOtherPane 重建
+    // → otherPane prop 引用变 → 对侧面板 memo 逃逸（整链重渲染/闪烁）
+    setPaneCwd((prev) => (prev[side] === cwd ? prev : { ...prev, [side]: cwd }));
+  }, []);
+  const handleConnected = useCallback((ok: boolean) => { if (tabId) setConnected(tabId, ok); }, [tabId]);
+
+  // 双面板 cwd（state，渲染安全）与刷新函数记录（ref，仅写入）
+  const [paneCwd, setPaneCwd] = useState<Record<'left' | 'right', string>>({ left: '', right: '' });
+  const paneReloadRef = useRef<Record<'left' | 'right', (() => void) | null>>({ left: null, right: null });
+
+  /** 取对侧面板的激活标签信息（互传目标） */
+  const getOtherPane = useCallback((side: 'left' | 'right') => {
+    const otherSide = side === 'left' ? 'right' : 'left';
+    const otherTabs = otherSide === 'left' ? leftTabs : rightTabs;
+    const otherActiveId = otherSide === 'left' ? leftActiveId : rightActiveId;
+    const otherTab = otherTabs.find((t) => t.id === otherActiveId);
+    if (!otherTab || (!otherTab.isLocal && !otherTab.config)) return null;
+    return {
+      config: otherTab.config ?? null,
+      cwd: paneCwd[otherSide] || '',
+      isLocal: !!otherTab.isLocal,
+    };
+  }, [leftTabs, leftActiveId, rightTabs, rightActiveId, paneCwd]);
+
+  /** 文件互传到对侧：本地面板→上传到远程；远程面板→下载到对侧本地 */
+  const handleInterTransfer = useCallback(async (side: 'left' | 'right', entry: FileEntry) => {
+    const other = getOtherPane(side);
+    if (!other || !other.cwd) return;
+    const otherSide = side === 'left' ? 'right' : 'left';
+    const selfTabs = side === 'left' ? leftTabs : rightTabs;
+    const selfTab = selfTabs.find((t) => t.id === (side === 'left' ? leftActiveId : rightActiveId));
+    const targetPath = other.cwd.replace(/\/+$/, '') + '/' + entry.name;
+    try {
+      if (selfTab?.isLocal) {
+        // 本地文件 → 上传到对侧远程
+        if (!other.config) return;
+        await ipc.sftp.uploadFile(other.config, entry.path, targetPath);
+      } else {
+        // 远程文件 → 下载到对侧本地（非转义远程路径直接使用）
+        if (!selfTab?.config) return;
+        await ipc.sftp.downloadFile(selfTab.config, entry.path, targetPath);
+      }
+      // 完成后刷新对侧面板
+      paneReloadRef.current[otherSide]?.();
+    } catch (err) { console.error('互传失败', err); }
+  }, [getOtherPane, leftTabs, leftActiveId, rightTabs, rightActiveId]);
+
+  const otherLeft = useMemo(() => getOtherPane('left'), [getOtherPane]);
+  const otherRight = useMemo(() => getOtherPane('right'), [getOtherPane]);
+  const interLeft = useCallback((e: FileEntry) => { handleInterTransfer('left', e); }, [handleInterTransfer]);
+  const interRight = useCallback((e: FileEntry) => { handleInterTransfer('right', e); }, [handleInterTransfer]);
+  const registerLeft = useCallback((fn: () => void) => { paneReloadRef.current.left = fn; }, []);
+  const registerRight = useCallback((fn: () => void) => { paneReloadRef.current.right = fn; }, []);
   // 下载文件
   const handleDownload = useCallback(async (entry: FileEntry) => {
     const tab = rightTabs.find(t => t.id === rightActiveId) ?? leftTabs.find(t => t.id === leftActiveId);
@@ -68,9 +121,6 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
     } catch {}
   }, [rightTabs, rightActiveId, leftTabs, leftActiveId]);
   const [showConfigPicker, setShowConfigPicker] = useState(false);
-  const [singlePane, setSinglePane] = useState(false);
-  const [activeSingleSide, setActiveSingleSide] = useState<'left' | 'right'>('left');
-  const containerRef = useRef<HTMLDivElement>(null);
   const addRecord = useTransferHistoryStore((s) => s.addRecord);
   const archiveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -88,14 +138,6 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
     if (!exists) store.addRightTab(initialConfig);
   }, [visible, initialConfig]);
 
-  // ── 窄屏检测 ──
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSinglePane(el.clientWidth < 400));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // ── 传输进度事件 ──
   useEffect(() => {
@@ -143,19 +185,18 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
   const handleTransferDismiss = useCallback((id: string) => setTransfers(prev => prev.filter(x => x.id !== id)), []);
 
   // ── 标签栏渲染 ──
-  const renderPaneTabBar = (tabs: PaneTab[], activeId: string | null, onSelect: (id: string) => void, onRemove: (id: string) => void, onAdd: () => void) => (
+  const renderPaneTabBar = (tabs: PaneTab[], activeId: string | null, onSelect: (id: string) => void, onRemove: (id: string) => void, onAdd: (() => void) | null) => (
     <div style={{ display: 'flex', gap: 1, padding: '2px 4px', borderBottom: '1px solid var(--tx-border-light)', flexShrink: 0, alignItems: 'center', overflow: 'hidden' }}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeId;
         return (
           <div key={tab.id} onClick={() => onSelect(tab.id)}
             style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              padding: '2px 8px', height: 24, borderRadius: 'var(--tx-radius-sm)',
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '0 8px', height: 28, borderRadius: 'var(--tx-radius-sm)',
               background: isActive ? 'var(--tx-bg-base)' : 'transparent',
-              border: isActive ? '1px solid var(--tx-border-light)' : '1px solid transparent',
               color: isActive ? 'var(--tx-text-primary)' : 'var(--tx-text-tertiary)',
-              cursor: 'pointer', fontSize: 11, fontWeight: isActive ? 500 : 400,
+              cursor: 'pointer', fontSize: 'var(--tx-font-size-sm)', fontWeight: isActive ? 500 : 400,
               whiteSpace: 'nowrap', maxWidth: 120, flexShrink: 0,
               overflow: 'hidden', transition: 'background 0.12s, color 0.12s',
             }}
@@ -163,22 +204,22 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
             onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = 'var(--tx-text-tertiary)'; }}>
             {/* 状态指示器 */}
             <div style={{
-              width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
+              width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
               background: tab.isLocal ? 'var(--tx-green)' : tab.config ? 'var(--tx-yellow)' : 'var(--tx-text-tertiary)',
             }} />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tab.title}</span>
             {tab.closable && (
               <span onClick={(e) => { e.stopPropagation(); onRemove(tab.id); }} style={{ cursor: 'pointer', display: 'flex', flexShrink: 0 }}>
-                <Icon icon="solar:close-square-outline" width={12} height={12} color="var(--tx-text-tertiary)" />
+                <Icon icon="solar:close-square-outline" width={13} height={13} color="var(--tx-text-tertiary)" />
               </span>
             )}
           </div>
         );
       })}
-      {tabs.length < 10 && (
-        <button onClick={onAdd} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 24, border: 'none', background: 'transparent', color: 'var(--tx-text-tertiary)', cursor: 'pointer', borderRadius: 'var(--tx-radius-sm)', flexShrink: 0 }}
+      {onAdd && tabs.length < 10 && (
+        <button onClick={onAdd} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, border: 'none', background: 'transparent', color: 'var(--tx-text-tertiary)', cursor: 'pointer', borderRadius: 'var(--tx-radius-sm)', flexShrink: 0 }}
           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--tx-bg-hover)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
-          <Icon icon="solar:add-square-linear" width={14} height={14} />
+          <Icon icon="solar:add-square-linear" width={16} height={16} />
         </button>
       )}
     </div>
@@ -187,50 +228,41 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
   if (!visible) return null;
 
   return (
-    <div ref={containerRef} style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--tx-bg-elevated)', fontSize: 12, overflow: 'hidden' }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--tx-bg-elevated)', fontSize: 'var(--tx-font-size-sm)', overflow: 'hidden' }}>
       {/* 左右面板容器 */}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         {/* 左侧面板（标签栏 + 内容） */}
-        {mode !== 'side' && (!singlePane || activeSingleSide === 'left') && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden', borderRight: '1px solid var(--tx-border-light)' }}>
-            {renderPaneTabBar(leftTabs, leftActiveId, setLeftActive, removeLeftTab, () => setShowConfigPicker(true))}
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden', borderRight: '1px solid var(--tx-border-light)' }}>
+            {renderPaneTabBar(leftTabs, leftActiveId, setLeftActive, removeLeftTab, null)}
             <SftpPane
               tabs={leftTabs} activeTabId={leftActiveId} side="left"
-              compact={singlePane}
               activeTransfers={transfers} setActiveTransfers={setTransfers}
-              onShowHistory={() => setShowTransferHistory(true)}
+              onShowHistory={handleShowHistory}
               activeEdits={activeEdits} setActiveEdits={setActiveEdits}
-              onConnected={(ok) => { if (tabId) setConnected(tabId, ok); }}
-              onDelete={setDeleteTarget} onDownload={handleDownload}
+              onConnected={handleConnected}
+              onDownload={handleDownload}
+              onCwdChange={handleCwdChange}
+              otherPane={otherLeft}
+              onInterTransfer={interLeft}
+              registerReload={registerLeft}
             />
           </div>
-        )}
         {/* 右侧面板（标签栏 + 内容） */}
-        {(!singlePane || activeSingleSide === 'right') && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
             {renderPaneTabBar(rightTabs, rightActiveId, setRightActive, removeRightTab, () => setShowConfigPicker(true))}
             <SftpPane
               tabs={rightTabs} activeTabId={rightActiveId} side="right"
-              compact={singlePane}
               activeTransfers={transfers} setActiveTransfers={setTransfers}
-              onShowHistory={() => setShowTransferHistory(true)}
+              onShowHistory={handleShowHistory}
               activeEdits={activeEdits} setActiveEdits={setActiveEdits}
-              onDelete={setDeleteTarget} onDownload={handleDownload}
+              onDownload={handleDownload}
+              onCwdChange={handleCwdChange}
+              otherPane={otherRight}
+              onInterTransfer={interRight}
+              registerReload={registerRight}
             />
           </div>
-        )}
       </div>
-
-      {/* 窄屏切换（docked 模式不需要） */}
-      {mode !== 'side' && singlePane && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 0', borderTop: '1px solid var(--tx-border-light)', flexShrink: 0 }}>
-          <button onClick={() => setActiveSingleSide(s => s === 'left' ? 'right' : 'left')}
-            style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 12px', border: '1px solid var(--tx-border-light)', borderRadius: 'var(--tx-radius-sm)', background: 'var(--tx-bg-base)', color: 'var(--tx-text-secondary)', cursor: 'pointer', fontSize: 11 }}>
-            <Icon icon={activeSingleSide === 'left' ? 'solar:alt-arrow-right-linear' : 'solar:alt-arrow-left-linear'} width={12} height={12} />
-            {activeSingleSide === 'left' ? t('sftpWorkspace.switchRight') : t('sftpWorkspace.switchLeft')}
-          </button>
-        </div>
-      )}
 
       {/* 传输历史 */}
       <TransferHistoryPanel
@@ -238,11 +270,6 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
         onClose={() => setShowTransferHistory(false)}
         onRetry={() => {}} onDismiss={handleTransferDismiss} onCancel={handleTransferCancel}
       />
-
-      {/* 删除确认 */}
-      {deleteTarget && (
-        <SftpDeleteDialog target={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={() => setDeleteTarget(null)} />
-      )}
 
       {/* 已保存配置选择器 */}
       {showConfigPicker && (
@@ -255,7 +282,7 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
               width: 320, maxHeight: 400, display: 'flex', flexDirection: 'column', overflow: 'hidden',
               animation: 'tx-scale-in 0.12s ease-out',
             }}>
-              <div style={{ padding: '12px 16px 8px', fontSize: 13, fontWeight: 600, color: 'var(--tx-text-primary)' }}>选择远程主机</div>
+              <div style={{ padding: '12px 16px 8px', fontSize: 'var(--tx-font-size-base)', fontWeight: 600, color: 'var(--tx-text-primary)' }}>选择远程主机</div>
               <div style={{ flex: 1, overflowY: 'auto', padding: '4px 8px' }}>
                 {savedConfigs.length === 0 && (
                   <Empty className="py-8">
@@ -267,13 +294,13 @@ export const SftpWorkspace: React.FC<SftpWorkspaceProps> = ({ config: initialCon
                 )}
                 {savedConfigs.map((cfg) => (
                   <div key={cfg.id} onClick={() => { addRightTab(cfg); setShowConfigPicker(false); }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 'var(--tx-radius-md)', cursor: 'pointer', fontSize: 13, transition: 'background 0.12s', color: 'var(--tx-text-primary)' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--tx-bg-active)'; }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 'var(--tx-radius-sm)', cursor: 'pointer', fontSize: 'var(--tx-font-size-sm)', transition: 'background 0.12s', color: 'var(--tx-text-primary)' }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--tx-bg-hover)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
                     <Icon icon="solar:server-square-linear" width={16} height={16} color="var(--tx-text-tertiary)" style={{ flexShrink: 0 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.4 }}>{cfg.name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--tx-text-tertiary)', marginTop: 1, lineHeight: 1.4 }}>{cfg.username}@{cfg.host}:{cfg.port}</div>
+                      <div style={{ fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)', marginTop: 1, lineHeight: 1.4 }}>{cfg.username}@{cfg.host}:{cfg.port}</div>
                     </div>
                   </div>
                 ))}

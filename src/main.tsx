@@ -7,7 +7,7 @@
  */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { addCollection } from '@iconify/react'
 import solarIcons from '@iconify-json/solar/icons.json'
 import '@xterm/xterm/css/xterm.css'
@@ -16,6 +16,7 @@ import './index.css'
 import App from './App.tsx'
 import { debugTime } from '@/lib/debug'
 import termaxTheme from '@/themes/termax'
+import { restoreWindowState } from '@/lib/windowState'
 
 // 预加载 Solar 图标集到本地缓存，避免 CDN 网络请求导致的图标加载失败
 addCollection(solarIcons)
@@ -33,33 +34,18 @@ for (const [k, v] of Object.entries(_initTokens)) {
   document.documentElement.style.setProperty(k, v)
 }
 
-// 在 React 挂载前恢复窗口尺寸，消除启动时的尺寸跳变
+// 在 React 挂载前恢复窗口状态（尺寸/位置/最大化），消除启动时的尺寸跳变
+// 所有窗口（main / sftp-standalone）统一走 windowState 模块，key 按 label 隔离
 debugTime('termax-boot');
 (async () => {
   try {
     const win = getCurrentWindow()
 
-    // SFTP 独立窗口直接显示，无需恢复尺寸
-    if (window.location.hash.startsWith('#/sftp')) {
-      await win.show()
-      return
-    }
-
-    // 读取用户是否开启"记住窗口尺寸"
+    // 读取用户是否开启"记住窗口尺寸/位置"（主窗口设置，所有窗口一致）
     const settingsRaw = localStorage.getItem('termax-settings')
     const settings = settingsRaw ? JSON.parse(settingsRaw) : {}
     if (settings.state?.rememberWindowSize) {
-      const savedW = localStorage.getItem('termax_window_w')
-      const savedH = localStorage.getItem('termax_window_h')
-      if (savedW && savedH) {
-        const DEFAULT_W = 1100, DEFAULT_H = 720
-        const MIN_W = 640, MIN_H = 400, MAX_W = 1920, MAX_H = 1080
-        let w = Number(savedW) || DEFAULT_W
-        let h = Number(savedH) || DEFAULT_H
-        w = Math.max(MIN_W, Math.min(w, MAX_W))
-        h = Math.max(MIN_H, Math.min(h, MAX_H))
-        await win.setSize(new LogicalSize(w, h))
-      }
+      await restoreWindowState(win)
     }
 
     await win.show()

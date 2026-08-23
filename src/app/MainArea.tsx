@@ -67,7 +67,7 @@ export const MainArea: React.FC<MainAreaProps> = ({
       return (
         <div key={tab.id} style={{ width: '100%', height: '100%', display: tab.id === activeTabId ? 'flex' : 'none', flexDirection: 'column' }}>
           <Suspense fallback={null}>
-            <SftpWorkspace visible={tab.id === activeTabId} mode="tab" />
+            <SftpWorkspace visible={tab.id === activeTabId} />
           </Suspense>
         </div>
       );

@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { open } from '@tauri-apps/plugin-shell';
+import type { ConnectionConfig } from '@/lib/ipc';
 import { ipc, events } from '@/lib/ipc';
 import { getMessage } from '@/i18n';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -19,7 +20,7 @@ export interface UseTerminalConnectionParams {
   reconnectRef: React.MutableRefObject<(() => void) | null>;
   tabId: string;
   tabType: 'ssh' | 'local' | 'wsl' | 'transfer';
-  config: { username?: string; host?: string; port?: number } | null;
+  config: ConnectionConfig | null;
   shellPath?: string;
   setConnected: (tabId: string, connected: boolean) => void;
   setSessionId: (tabId: string, sessionId: string) => void;
@@ -149,7 +150,7 @@ export function useTerminalConnection(params: UseTerminalConnectionParams) {
     const connectBackend = () => {
       if (tabType === 'local') return ipc.local.connect(shellPath || 'powershell.exe');
       if (tabType === 'wsl') return ipc.local.connectWsl(shellPath || '');
-      if (config) return ipc.ssh.connect(config as any);
+      if (config) return ipc.ssh.connect(config);
       return Promise.reject('No config');
     };
 

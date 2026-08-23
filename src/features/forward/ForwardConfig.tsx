@@ -140,7 +140,7 @@ export const ForwardConfig: React.FC<ForwardConfigProps> = ({ config, rules, onR
         </DialogContent>
       </Dialog>
 
-      <Button variant="outline" className="self-start mt-auto border-dashed" onClick={() => setShowForm(true)}>
+      <Button variant="soft" className="self-start mt-auto" onClick={() => setShowForm(true)}>
         <Icon icon="solar:add-circle-linear" width={16} height={16} />
         {t('manager.addForward')}
       </Button>
@@ -205,7 +205,7 @@ const ForwardRuleForm: React.FC<{
       )}
 
       <div className="flex gap-2 justify-end mt-2">
-        <Button variant="outline" onClick={onCancel}>{t('manager.cancel')}</Button>
+        <Button variant="soft" onClick={onCancel}>{t('manager.cancel')}</Button>
         <Button onClick={handleSave}>{isEditing ? t('forward.save') : t('forward.add')}</Button>
       </div>
     </div>

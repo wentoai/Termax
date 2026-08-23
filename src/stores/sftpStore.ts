@@ -45,7 +45,7 @@ function ensureLocalTab(): PaneTab {
   };
 }
 
-export const useSftpStore = create<SftpStoreState>((set) => ({
+export const useSftpStore = create<SftpStoreState>((set, get) => ({
   leftTabs: [ensureLocalTab()],
   leftActiveId: 'local',
   rightTabs: [],
@@ -71,6 +71,13 @@ export const useSftpStore = create<SftpStoreState>((set) => ({
   setLeftActive: (id) => set({ leftActiveId: id }),
 
   addRightTab: (config) => {
+    // 去重：同一主机已在右侧面板 → 仅激活该 tab，不再重复添加
+    // （dock 与 transfer tab 双入口都会调用 addRightTab，防止右侧面板堆积重复主机）
+    const existing = get().rightTabs.find((t) => t.config?.id === config.id);
+    if (existing) {
+      set({ rightActiveId: existing.id });
+      return existing.id;
+    }
     const id = crypto.randomUUID();
     const title = tabTitle(config, false);
     const tab: PaneTab = { id, title, config, isLocal: false, closable: true };

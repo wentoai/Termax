@@ -29,15 +29,12 @@ const QuickPanel = React.lazy(() => import('@/features/connection/QuickPanel').t
 const ConnectionManager = React.lazy(() => import('@/features/connection/ConnectionManager').then((m) => ({ default: m.ConnectionManager })));
 const SettingsDialog = React.lazy(() => import('@/features/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
 const CredentialManager = React.lazy(() => import('@/features/credential/CredentialManager').then((m) => ({ default: m.CredentialManager })));
-const SftpLayout = React.lazy(() => import('@/features/sftp/SftpLayout').then((m) => ({ default: m.SftpLayout })));
-const SftpWorkspace = React.lazy(() => import('@/features/sftp/SftpWorkspace').then((m) => ({ default: m.SftpWorkspace })));
 
 export const AppLayout: React.FC = () => {
   const { t } = useI18n();
   const [showQuick, setShowQuick] = useState(false);
   const [showManager, setShowManager] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sftpOpen, setSftpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [credentialOpen, setCredentialOpen] = useState(false);
   const [savedConfigs, setSavedConfigs] = useState<ConnectionConfig[]>([]);
@@ -46,7 +43,6 @@ export const AppLayout: React.FC = () => {
   const [monitorActive, setMonitorActive] = useState(false);
   const [monitorInterval, setMonitorInterval] = useState(5000);
 
-  const sftpMode = useSettingsStore((s) => s.sftpMode);
   // Subscribe to tabs with order-insensitive comparison so that
   // drag-reorder (moveTab) does NOT trigger AppLayout re-renders.
   // Only count / identity / connection / type changes cause re-renders.
@@ -180,11 +176,6 @@ export const AppLayout: React.FC = () => {
       <div className="flex flex-1 min-h-0" style={{ position: 'relative' }}>
         <Sidebar savedConfigs={savedConfigs} onConnectTo={handleConnect} onDeleteConfig={handleDeleteConfig} onEditConfig={(c) => { setEditConfig(c); setManagerEntry('ssh'); setShowManager(true); }} onSftpConnect={handleSftpConnect} onRefresh={loadConfigs} onClose={() => setSidebarOpen(false)} open={sidebarOpen} />
         <main className="flex-1 min-h-0">{terminalContent}</main>
-        {sftpMode === 'side' && sftpOpen && (
-          <Suspense fallback={null}><SftpLayout config={activeTab?.config ?? { id: '', name: '传输', host: '', port: 22, username: '', auth_method: { Password: '' }, bastion: [] }} visible={sftpOpen} onClose={() => setSftpOpen(false)}>
-            <SftpWorkspace visible={sftpOpen} mode="side" />
-          </SftpLayout></Suspense>
-        )}
         {monitorActive && (
           <MonitorOverlay
             data={monitorData}

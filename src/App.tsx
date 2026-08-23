@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { ALL_THEME_VARS, THEME_REGISTRY } from '@/themes';
 import { checkForBackgroundUpdate } from '@/lib/updater';
 import { debugTimeEnd } from '@/lib/debug';
+import { saveWindowState } from '@/lib/windowState';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 function App() {
@@ -40,22 +41,39 @@ function App() {
     // 窗口尺寸恢复已在 main.tsx 中于 React 挂载前完成（窗口初始隐藏，恢复后显示）
   }, [locale, rememberWindowSize]);
 
-  // 窗口缩放时保存尺寸到 localStorage（非最大化状态，且用户开启记忆时）
+  // 窗口状态保存：监听 Tauri 窗口事件（resize/move/scale change），250ms debounce 后写入
+  // onMoved 在拖拽结束时才触发（事件频率比 window resize 低），无需再防抖位置变化
   useEffect(() => {
     if (!rememberWindowSize) return;
 
     const win = getCurrentWindow();
-    const handler = async () => {
-      try {
-        if (await win.isMaximized()) return;
-        const size = await win.innerSize();
-        if (size.width < 640 || size.height < 400) return;
-        localStorage.setItem('termax_window_w', String(size.width));
-        localStorage.setItem('termax_window_h', String(size.height));
-      } catch {}
+    let timer: number | undefined;
+    let unlisten: (() => void)[] = [];
+
+    const debouncedSave = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => saveWindowState(win), 250);
+    };    let disposed = false;
+    (async () => {
+      const handlers = await Promise.all([
+        win.onResized(debouncedSave),
+        win.onMoved(debouncedSave),
+        win.onScaleChanged(debouncedSave),
+        // 关窗瞬间兜底保存：确保最后一次位置/尺寸在窗口关闭前落盘
+        win.onCloseRequested(() => saveWindowState(win)),
+      ]);
+      if (disposed) {
+        handlers.forEach((un) => un());
+      } else {
+        unlisten = handlers;
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      unlisten.forEach((un) => un());
     };
-    window.addEventListener('resize', handler);
-    return () => window.removeEventListener('resize', handler);
   }, [rememberWindowSize]);
 
   // Sync font settings to CSS variables

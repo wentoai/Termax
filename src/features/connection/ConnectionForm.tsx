@@ -27,7 +27,7 @@ export interface ConnectionFormHandle {
 /** 连接表单属性 */
 interface ConnectionFormProps {
   config?: ConnectionConfig | null;
-  t: (k: string, p?: any) => string;
+  t: (k: string, p?: Record<string, string | number>) => string;
 }
 
 /** 表单行容器：标签 + 内容 */

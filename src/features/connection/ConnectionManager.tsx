@@ -221,8 +221,8 @@ export const ConnectionManager: React.FC<ConnectionManagerProps> = ({
               {testResult.ok ? t('manager.testSuccess') : testResult.message}
             </span>
           )}
-          <Button variant="outline" onClick={onClose}>{t('manager.cancel')}</Button>
-          <Button variant="outline" onClick={() => {
+          <Button variant="soft" onClick={onClose}>{t('manager.cancel')}</Button>
+          <Button variant="soft" onClick={() => {
             const data = formRef.current?.validateAndGet();
             if (!data) return;
             handleTest({ ...data, bastion: bastionConfigs, proxy: proxyConfig || null });

@@ -1,4 +1,4 @@
-# Termax 项目编码规范
+# Termax 项目开发规范
 
 > 适用范围：Termax SSH 终端客户端（Tauri v2 + Rust + React 19 + TypeScript + Zustand + Tailwind CSS v4）
 > 核心原则：不影响现有功能、遵循最佳实践、良好的扩展性、中文注释、单一职责

@@ -48,7 +48,6 @@ interface SettingsState {
   rememberWindowSize: boolean;
   sidebarWidth: number;
   sftpWidth: number;
-  sftpMode: 'side' | 'tab';
   localShellPath: string;
   wslDistro: string;
 
@@ -89,7 +88,6 @@ interface SettingsState {
   setRememberWindowSize: (on: boolean) => void;
   setSidebarWidth: (w: number) => void;
   setSftpWidth: (w: number) => void;
-  setSftpMode: (mode: 'side' | 'tab') => void;
   setLocalShellPath: (path: string) => void;
   setWslDistro: (distro: string) => void;
   setEditorCommand: (cmd: string) => void;
@@ -128,7 +126,6 @@ export const useSettingsStore = create<SettingsState>()(
       rememberWindowSize: true,
       sidebarWidth: 220,
       sftpWidth: 280,
-      sftpMode: 'side',
       localShellPath: '',
       wslDistro: '',
       editorCommand: '',
@@ -173,7 +170,6 @@ export const useSettingsStore = create<SettingsState>()(
       setRememberWindowSize: (o) => set({ rememberWindowSize: o }),
       setSidebarWidth: (w) => set({ sidebarWidth: w }),
       setSftpWidth: (w) => set({ sftpWidth: w }),
-      setSftpMode: (mode) => set({ sftpMode: mode }),
       setLocalShellPath: (p) => set({ localShellPath: p }),
       setWslDistro: (d) => set({ wslDistro: d }),
       setEditorCommand: (cmd) => set({ editorCommand: cmd }),
@@ -205,7 +201,6 @@ export const useSettingsStore = create<SettingsState>()(
         rememberWindowSize: state.rememberWindowSize,
         sidebarWidth: state.sidebarWidth,
         sftpWidth: state.sftpWidth,
-        sftpMode: state.sftpMode,
         localShellPath: state.localShellPath,
         wslDistro: state.wslDistro,
         editorCommand: state.editorCommand,

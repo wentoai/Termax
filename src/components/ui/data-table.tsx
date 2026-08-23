@@ -1,9 +1,13 @@
-import React, { useState, useCallback } from "react"
+import React, { useState, useCallback, useMemo } from "react"
 import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
+  useTable,
+  tableFeatures,
+  createSortedRowModel,
+  rowSortingFeature,
+  columnSizingFeature,
+  columnResizingFeature,
   type ColumnDef,
+  type RowData,
   type SortingState,
   type ColumnSizingState,
   flexRender,
@@ -19,6 +23,18 @@ import {
   TableCell,
 } from "./table"
 
+/* ═══ v9 功能注册：排序 + 列宽（SftpFileList 共用的固定特征集） ═══ */
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  columnSizingFeature,
+  columnResizingFeature,
+})
+
+/** DataTable 固定特征类型（供外部 ColumnDef 泛型引用） */
+export type AppTableFeatures = typeof features
+
 /* ═══ 扩展列定义：附加 UI 元信息 ═══ */
 
 export interface DataTableColumnMeta {
@@ -28,8 +44,8 @@ export interface DataTableColumnMeta {
 
 /* ═══ Props ═══ */
 
-export interface DataTableProps<TData> {
-  columns: ColumnDef<TData>[] & { meta?: DataTableColumnMeta }
+export interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<AppTableFeatures, TData, unknown>[] & { meta?: DataTableColumnMeta }
   data: TData[]
   /** 行唯一键 */
   getRowId: (row: TData) => string
@@ -42,7 +58,7 @@ export interface DataTableProps<TData> {
   /** 行交互 */
   onRowClick?: (row: TData) => void
   onRowDoubleClick?: (row: TData) => void
-  onRowContextMenu?: (e: React.MouseEvent, row: TData) => void
+  onRowContextMenu?: (e: React.MouseEvent, row: TData | undefined) => void
   /** 状态 */
   loading?: boolean
   loadingRowCount?: number
@@ -66,10 +82,50 @@ function SkeletonRow({ cols }: { cols: number }) {
   )
 }
 
+/* ═══ 行组件（memo）：父级重渲染时整行短路，防止列表闪烁 ═══ */
+
+interface RowViewProps<TData extends RowData> {
+  row: import("@tanstack/react-table").Row<AppTableFeatures, TData>
+  isPrepend?: boolean
+  onRowClick?: (row: TData) => void
+  onRowDoubleClick?: (row: TData) => void
+}
+
+function RowViewInner<TData extends RowData>({
+  row, isPrepend = false, onRowClick, onRowDoubleClick,
+}: RowViewProps<TData>) {
+  return (
+    <TableRow
+      data-row-id={row.id}
+      className={cn(
+        !isPrepend && onRowClick && "cursor-pointer",
+        isPrepend && "border-b border-(--tx-border-light)"
+      )}
+      onClick={() => { if (!isPrepend) onRowClick?.(row.original); }}
+      onDoubleClick={() => { if (!isPrepend) onRowDoubleClick?.(row.original); }}
+    >
+      {row.getAllCells().map((cell) => {
+        const meta = (cell.column.columnDef.meta || {}) as DataTableColumnMeta
+        return (
+          <TableCell
+            key={cell.id}
+            className={meta.cellClassName}
+            style={{ width: cell.column.getSize() }}
+          >
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </TableCell>
+        )
+      })}
+    </TableRow>
+  )
+}
+
+const RowView = React.memo(RowViewInner) as <TData extends RowData>(props: RowViewProps<TData>) => React.JSX.Element
+
 /* ═══ 组件 ═══ */
 
-export function DataTable<TData>({
-  columns,
+export function DataTable<TData extends RowData>({
+  columns: rawColumns,
   data,
   getRowId,
   sorting: externalSorting,
@@ -85,27 +141,36 @@ export function DataTable<TData>({
   error,
   prependRows,
 }: DataTableProps<TData>) {
-  // 排序
+  // CPU 关键：所有 state 需保持引用稳定 ——
+  // v9 table_publishExternalState 的 sync compare 是引用相等，
+  // 若每次 render 新建 sorting/columnSizing 引用，会反复写入 baseAtoms，
+  // 触发列尺寸重算与行模型重排（整表闪烁）。此处的 useMemo 防止该路径。
   const [internalSorting, setInternalSorting] = useState<SortingState>(() => {
     if (externalSorting) return [{ id: externalSorting.key, desc: !externalSorting.asc }]
     return []
   })
-  const sorting = externalSorting
-    ? [{ id: externalSorting.key, desc: !externalSorting.asc }]
-    : internalSorting
+  const sorting = useMemo<SortingState>(
+    () => (externalSorting ? [{ id: externalSorting.key, desc: !externalSorting.asc }] : internalSorting),
+    // 只用 primitive 依赖：外部传入的 sorting 对象大概率每次 render 新建，
+    // 引用依赖会让受控排序下 memo 失效，重新走 baseAtoms 写入路径
+    [externalSorting?.key, externalSorting?.asc, internalSorting],
+  )
 
-  // 列宽
   const [internalSizing, setInternalSizing] = useState<ColumnSizingState>(() => {
     if (externalWidths) {
-      const s: ColumnSizingState = {}
-      for (const [k, v] of Object.entries(externalWidths)) s[k] = v
-      return s
+      return { ...externalWidths }
     }
     return {}
   })
-  const columnSizing = externalWidths
-    ? (() => { const s: ColumnSizingState = {}; for (const [k, v] of Object.entries(externalWidths)) s[k] = v; return s })()
-    : internalSizing
+  const columnSizing = useMemo<ColumnSizingState>(
+    () => (externalWidths ? { ...externalWidths } : internalSizing),
+    [externalWidths, internalSizing],
+  )
+
+  const tableState = useMemo(
+    () => ({ sorting, columnSizing }),
+    [sorting, columnSizing],
+  )
 
   // 合并 prepend 行
   const resolvedData = React.useMemo(() => {
@@ -113,11 +178,17 @@ export function DataTable<TData>({
     return [...prependRows, ...data]
   }, [data, prependRows])
 
-  const table = useReactTable({
+  const columns = React.useMemo(
+    () => rawColumns as ColumnDef<AppTableFeatures, TData, unknown>[],
+    [rawColumns],
+  )
+
+  const table = useTable({
+    features,
     data: resolvedData,
     columns,
     getRowId,
-    state: { sorting, columnSizing },
+    state: tableState,
     onSortingChange: (updater) => {
       const next = typeof updater === "function" ? updater(sorting) : updater
       if (onSortingChange) {
@@ -137,8 +208,6 @@ export function DataTable<TData>({
         setInternalSizing(next)
       }
     },
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     enableSorting: true,
@@ -163,17 +232,20 @@ export function DataTable<TData>({
         }
       }
       // 点击在空白区域 → 传递 isBlank
-      (onRowContextMenu as any)(e, undefined)
+      onRowContextMenu(e, undefined)
     },
     [data, getRowId, onRowContextMenu, prependRows]
   )
 
   return (
-    <div className="w-full h-full overflow-auto" onContextMenu={onContextMenu}>
+    <div className="w-full h-full" onContextMenu={onContextMenu}>
       <Table>
-        <TableHeader className="sticky top-0 z-10 bg-(--tx-bg-elevated)">
+        <TableHeader className="sticky top-0 z-10">
           {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
+            <TableRow
+              key={headerGroup.id}
+              className="hover:bg-transparent [&>th]:bg-(--tx-bg-elevated) [&>th]:transition-colors [&>th:hover]:bg-(--tx-bg-hover) [&>th:first-child]:rounded-l-md [&>th:last-child]:rounded-r-md"
+            >
               {headerGroup.headers.map((header) => {
                 const canSort = header.column.getCanSort()
                 const sorted = header.column.getIsSorted()
@@ -237,30 +309,13 @@ export function DataTable<TData>({
             : table.getRowModel().rows.map((row) => {
                 const isPrepend = prependRows?.some((r) => getRowId(r) === row.id)
                 return (
-                  <TableRow
+                  <RowView
                     key={row.id}
-                    data-row-id={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    className={cn(
-                      !isPrepend && onRowClick && "cursor-pointer",
-                      isPrepend && "border-b border-(--tx-border-light)"
-                    )}
-                    onClick={() => { if (!isPrepend) onRowClick?.(row.original); }}
-                    onDoubleClick={() => { if (!isPrepend) onRowDoubleClick?.(row.original); }}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const meta = (cell.column.columnDef.meta || {}) as DataTableColumnMeta
-                      return (
-                        <TableCell
-                          key={cell.id}
-                          className={meta.cellClassName}
-                          style={{ width: cell.column.getSize() }}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
+                    row={row}
+                    isPrepend={isPrepend}
+                    onRowClick={onRowClick}
+                    onRowDoubleClick={onRowDoubleClick}
+                  />
                 )
               })}
         </TableBody>

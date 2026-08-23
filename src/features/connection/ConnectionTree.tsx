@@ -15,7 +15,7 @@ interface ConnectionTreeProps {
   selectedId: string | null;
   onSelect: (config: ConnectionConfig) => void;
   onDelete: (id: string) => void;
-  t: (k: string, p?: any) => string;
+  t: (k: string, p?: Record<string, string | number>) => string;
 }
 
 /**
@@ -57,7 +57,7 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({ configs, savedId
   const toggleGroup = (name: string) => {
     setExpandedGroups((prev) => {
       const next = new Set(prev);
-      next.has(name) ? next.delete(name) : next.add(name);
+      if (next.has(name)) { next.delete(name); } else { next.add(name); }
       return next;
     });
   };

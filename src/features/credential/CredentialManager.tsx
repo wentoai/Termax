@@ -254,7 +254,7 @@ export const CredentialManager: React.FC<CredentialManagerProps> = ({ open, onCl
                 <>
                   {/* 搜索栏 */}
                   <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--tx-border-light)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <div className="flex items-center gap-1.5 bg-(--tx-bg-base) rounded-(--tx-radius-md) px-2.5 py-1 border border-(--tx-border-light) focus-within:border-(--tx-border-focus) focus-within:ring-2 focus-within:ring-(--tx-border-focus)/20 transition-colors" style={{ flex: 1 }}>
+                    <div className="flex items-center gap-1.5 bg-(--tx-bg-base) rounded-(--tx-radius-md) px-2.5 py-1 focus-within:ring-2 focus-within:ring-(--tx-border-focus)/30 transition-colors" style={{ flex: 1 }}>
                       <Icon icon="solar:magnifer-linear" width={14} height={14} color="var(--tx-text-tertiary)" />
                       <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('credential.search')}
                         className="flex-1 h-7 border-none bg-transparent shadow-none focus-visible:ring-0 focus-visible:outline-none text-xs" />
@@ -308,7 +308,7 @@ export const CredentialManager: React.FC<CredentialManagerProps> = ({ open, onCl
             <span style={{ fontSize: 11, color: 'var(--tx-text-tertiary)', marginRight: 'auto' }}>
               {t('credential.totalCount', { count: credentials.length })}
             </span>
-            <Button variant="outline" onClick={onClose}>{t('credential.close')}</Button>
+            <Button variant="soft" onClick={onClose}>{t('credential.close')}</Button>
             <Button onClick={handleAdd} disabled={showForm}>
               <Icon icon="solar:add-circle-linear" className="text-sm" />
               {t('credential.add')}

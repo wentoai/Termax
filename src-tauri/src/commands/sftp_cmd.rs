@@ -47,6 +47,19 @@ pub async fn sftp_get_stat(config: ConnectionConfig, path: String) -> CmdResult<
     client::get_stat(&config, &path).await
 }
 
+/// 计算远程目录的逻辑大小（递归累加子文件 size，类似 du -s）
+///
+/// 慢操作：受目录大小/深度/超时三重限制保护，
+/// 超出限制时返回已完成的部分结果并标记 incomplete。
+/// 命令层零逻辑：仅透传 client::calc_dir_size。
+#[tauri::command]
+pub async fn sftp_calc_dir_size(
+    config: ConnectionConfig,
+    path: String,
+) -> CmdResult<crate::dirsize::DirSizeResult> {
+    client::calc_dir_size(&config, &path).await
+}
+
 /// 上传本地文件到远程路径
 #[tauri::command]
 pub async fn sftp_upload_file(config: ConnectionConfig, local: String, remote: String) -> CmdResult<()> {

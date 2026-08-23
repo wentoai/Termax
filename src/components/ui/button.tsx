@@ -9,6 +9,8 @@ const buttonVariants = cva(
       variant: {
         default:
           "border border-transparent bg-(--tx-accent-default) text-white hover:bg-(--tx-accent-hover)",
+        soft:
+          "border border-transparent bg-(--tx-bg-surface) text-(--tx-text-primary) hover:bg-(--tx-bg-hover)",
         outline:
           "border border-(--tx-border-light) bg-(--tx-bg-surface) text-(--tx-text-primary) hover:bg-(--tx-bg-hover)",
         secondary:

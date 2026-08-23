@@ -6,6 +6,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { useSettingsStore } from '@/stores/settingsStore';
+import type { AppTheme, CursorStyle, RightClickAction } from '@/stores/settingsStore';
+import type { Locale } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { getMonospaceFonts, type FontInfo } from '@/lib/fonts';
 import { THEME_BUNDLES } from '@/themes';
@@ -13,6 +15,7 @@ import { GeneralPanel } from './GeneralPanel';
 import { TerminalPanel } from './TerminalPanel';
 import { AboutPanel } from './AboutPanel';
 import { Button } from '@/components/ui/button';
+import type { PanelDraft } from './helpers';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -44,7 +47,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
   const themeOptions = THEME_BUNDLES.map((th) => ({ value: th.id, label: th.name }));
 
   // 打开对话框时从当前 store 快照初始化草稿
-  const [draft, setDraft] = useState<Record<string, any>>({});
+  const [draft, setDraft] = useState<PanelDraft>({} as PanelDraft);
 
   useEffect(() => {
     if (!open) return;
@@ -71,24 +74,24 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
   }, [open]);
 
   // 更新草稿中的单个字段（用户修改未保存时暂存）
-  const setD = (key: string, value: any) => setDraft((p) => ({ ...p, [key]: value }));
+  const setD = (key: string, value: PanelDraft[keyof PanelDraft]) => setDraft((p) => ({ ...p, [key]: value }));
 
   // 将草稿设置逐个写入 settingsStore，触发持久化
   const applyDraft = () => {
     const d = draft;
     const store = useSettingsStore.getState();
-    store.setAppTheme(d.appTheme);
-    d.locale && store.setLocale(d.locale);
+    store.setAppTheme(d.appTheme as AppTheme);
+    if (d.locale) store.setLocale(d.locale as Locale);
     store.setUiFontFamily(d.uiFontFamily);
     store.setTerminalFont(d.terminalFont);
     store.setTerminalFontFallback(d.terminalFontFallback);
     store.setFontSize(d.fontSize);
-    store.setCursorStyle(d.cursorStyle);
+    store.setCursorStyle(d.cursorStyle as CursorStyle);
     store.setCursorBlink(d.cursorBlink);
     store.setScrollbackLines(d.scrollbackLines);
-    store.setScrollbarStyle(d.scrollbarStyle);
+    store.setScrollbarStyle(d.scrollbarStyle as 'visible' | 'hidden' | 'auto');
     store.setCopyOnSelect(d.copyOnSelect);
-    store.setRightClickAction(d.rightClickAction);
+    store.setRightClickAction(d.rightClickAction as RightClickAction);
     store.setEnableWebLinks(d.enableWebLinks);
     store.setConfirmTabClose(d.confirmTabClose);
     store.setRememberWindowSize(d.rememberWindowSize);
@@ -97,8 +100,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
     store.setLocalShellPath(d.localShellPath);
     store.setEditorCommand(d.editorCommand);
     store.setDownloadPath(d.downloadPath);
-    d.terminalThemeDark && store.setTerminalThemeDark(d.terminalThemeDark);
-    d.terminalThemeLight && store.setTerminalThemeLight(d.terminalThemeLight);
+    if (d.terminalThemeDark) store.setTerminalThemeDark(d.terminalThemeDark);
+    if (d.terminalThemeLight) store.setTerminalThemeLight(d.terminalThemeLight);
   };
 
   if (!open) return null;
@@ -152,7 +155,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
           <div style={{ width: 1, background: 'var(--tx-border-light)', margin: '0 8px' }} />
 
           {/* Content panel */}
-          <div style={{ flex: 1, padding: '0 20px 12px 12px', overflowY: 'auto', maxHeight: 360 }}>
+          <div style={{ flex: 1, minHeight: 0, padding: '0 20px 12px 12px', overflowY: 'auto' }}>
             {activeCat === 'general' && <GeneralPanel t={t} draft={draft} setD={setD} fonts={fonts} themeOptions={themeOptions} />}
             {activeCat === 'terminal' && <TerminalPanel t={t} draft={draft} setD={setD} fonts={fonts} themeOptions={themeOptions} />}
             {activeCat === 'about' && <AboutPanel />}
@@ -160,8 +163,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
         </div>
         {/* Bottom bar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end', padding: '12px 16px', borderTop: '1px solid var(--tx-border-light)', flexShrink: 0 }}>
-          <Button variant="outline" onClick={onClose}>{t('settings.cancel')}</Button>
-          <Button variant="outline" onClick={applyDraft}>{t('settings.apply')}</Button>
+          <Button variant="soft" onClick={onClose}>{t('settings.cancel')}</Button>
+          <Button variant="soft" onClick={applyDraft}>{t('settings.apply')}</Button>
           <Button onClick={() => { applyDraft(); onClose(); }}>{t('settings.save')}</Button>
         </div>
 
@@ -178,9 +181,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({ open, onClose })
               const { startX, startY, startW, startH, startT, startL, dir: d } = resizeRef.current;
               let w = startW, h = startH, t = startT, l = startL;
               if (d.includes('e')) w = Math.max(480, startW + ev.clientX - startX);
-              if (d.includes('s')) h = Math.max(400, startH + ev.clientY - startY);
+              if (d.includes('s')) h = Math.max(480, startH + ev.clientY - startY);
               if (d.includes('w')) { const nw = Math.max(480, startW - (ev.clientX - startX)); l = startL + (startW - nw); w = nw; }
-              if (d.includes('n')) { const nh = Math.max(400, startH - (ev.clientY - startY)); t = startT + (startH - nh); h = nh; }
+              if (d.includes('n')) { const nh = Math.max(480, startH - (ev.clientY - startY)); t = startT + (startH - nh); h = nh; }
               setDialogSize({ w, h });
               setDialogPos({ top: t, left: l });
             };
@@ -215,7 +218,8 @@ const overlayStyle: React.CSSProperties = {
 
 const dialogStyle: React.CSSProperties = {
   display: 'flex', flexDirection: 'column',
-  width: 620, minWidth: 480, minHeight: 400,
+  width: 620, minWidth: 480, height: 560, minHeight: 480,
+  maxHeight: 'calc(100vh - 64px)',
   background: 'var(--tx-bg-elevated)', border: '1px solid var(--tx-border-light)',
   borderRadius: 'var(--tx-radius-lg)', boxShadow: 'var(--tx-shadow-lg)',
   animation: 'scaleIn 0.15s', position: 'relative',

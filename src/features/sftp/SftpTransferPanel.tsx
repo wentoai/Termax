@@ -106,17 +106,17 @@ export const SftpTransferPanel = React.memo(function SftpTransferPanel({
       {failed.map((item) => (
         <div key={item.id} style={{
           display: 'flex', alignItems: 'center', gap: 6,
-          fontSize: 10, color: 'var(--tx-text-secondary)',
+          fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-secondary)',
           padding: '2px 0',
         }}>
           <Icon icon="solar:close-circle-bold" width={12} height={12} color="var(--tx-red)" />
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {item.name}
           </span>
-          <span style={{ color: 'var(--tx-red)', fontSize: 9 }}>{item.error || t('transfer.failed')}</span>
+          <span style={{ color: 'var(--tx-red)', fontSize: 'var(--tx-font-size-xs)' }}>{item.error || t('transfer.failed')}</span>
           <button
             onClick={() => onRetry(item)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--tx-accent-default)', fontSize: 9, padding: 0 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--tx-accent-default)', fontSize: 'var(--tx-font-size-xs)', padding: 0 }}
           >
             {t('transfer.retry')}
           </button>
@@ -129,7 +129,7 @@ export const SftpTransferPanel = React.memo(function SftpTransferPanel({
         </div>
       ))}
       {active.length === 0 && failed.length === 0 && completed.length > 0 && (
-        <div style={{ fontSize: 10, color: 'var(--tx-text-tertiary)', padding: '4px 0', textAlign: 'center' }}>
+        <div style={{ fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)', padding: '4px 0', textAlign: 'center' }}>
           {t('transfer.allCompleted')}
         </div>
       )}
@@ -139,7 +139,7 @@ export const SftpTransferPanel = React.memo(function SftpTransferPanel({
             onClick={onClearCompleted}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              color: 'var(--tx-text-tertiary)', fontSize: 9, padding: '1px 4px',
+              color: 'var(--tx-text-tertiary)', fontSize: 'var(--tx-font-size-xs)', padding: '1px 4px',
             }}
           >
             {t('transfer.clearCompleted')}
@@ -167,7 +167,7 @@ const TransferRow = React.memo(function TransferRow({ item }: { item: TransferIt
     }}>
       <div style={{
         display: 'flex', alignItems: 'center', gap: 6,
-        fontSize: 10, color: 'var(--tx-text-secondary)',
+        fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-secondary)',
       }}>
         <Icon
           icon={item.direction === 'upload' ? 'solar:upload-linear' : 'solar:download-linear'}
@@ -180,11 +180,11 @@ const TransferRow = React.memo(function TransferRow({ item }: { item: TransferIt
         }}>
           {item.name}
         </span>
-        <span style={{ whiteSpace: 'nowrap', fontSize: 9 }}>
+        <span style={{ whiteSpace: 'nowrap', fontSize: 'var(--tx-font-size-xs)' }}>
           {formatSize(item.bytesWritten)} / {formatSize(item.totalBytes)}
         </span>
         {item.speedBps > 0 && (
-          <span style={{ whiteSpace: 'nowrap', fontSize: 9, color: 'var(--tx-text-tertiary)' }}>
+          <span style={{ whiteSpace: 'nowrap', fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)' }}>
             {formatSpeed(item.speedBps)}
           </span>
         )}
@@ -195,7 +195,7 @@ const TransferRow = React.memo(function TransferRow({ item }: { item: TransferIt
           <Icon icon="solar:close-circle-bold" width={12} height={12} color="var(--tx-red)" />
         )}
         {item.status === 'pending' && (
-          <span style={{ fontSize: 9, color: 'var(--tx-text-tertiary)' }}>{pct}%</span>
+          <span style={{ fontSize: 'var(--tx-font-size-xs)', color: 'var(--tx-text-tertiary)' }}>{pct}%</span>
         )}
       </div>
 

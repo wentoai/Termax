@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { debugInvoke } from '@/lib/debug';
-import type { ConnectionConfig, SftpEntry } from './types';
+import type { ConnectionConfig, DirSizeResult, SftpEntry } from './types';
 
 /** SFTP 文件操作 */
 export const sftp = {
@@ -20,6 +20,9 @@ export const sftp = {
     debugInvoke('sftp_create_dir', () => invoke<void>('sftp_create_dir', { config, path }), { path }),
   getStat: (config: ConnectionConfig, path: string) =>
     debugInvoke('sftp_get_stat', () => invoke<SftpEntry>('sftp_get_stat', { config, path }), { path }),
+  /** 计算远程目录逻辑大小（递归累加，有超时/条数上限，超限返回 incomplete） */
+  calcDirSize: (config: ConnectionConfig, path: string) =>
+    debugInvoke('sftp_calc_dir_size', () => invoke<DirSizeResult>('sftp_calc_dir_size', { config, path }), { path }),
   uploadFile: (config: ConnectionConfig, local: string, remote: string) =>
     debugInvoke('sftp_upload_file', () => invoke<void>('sftp_upload_file', { config, local, remote })),
   downloadFile: (config: ConnectionConfig, remote: string, local: string) =>

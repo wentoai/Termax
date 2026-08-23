@@ -8,6 +8,8 @@ import { useSettingsStore } from '@/stores/settingsStore';
 
 // ═══ 类型定义 ═══
 
+interface PerformanceExt { memory?: { usedJSHeapSize: number; totalJSHeapSize: number } };
+
 export type LogCategory = 'STARTUP' | 'IPC' | 'MEMORY' | 'RENDER' | 'ERROR' | 'LIFECYCLE' | 'SYSTEM';
 
 export interface LogEntry {
@@ -17,7 +19,7 @@ export interface LogEntry {
   dur?: number;
   ok?: boolean;
   err?: string;
-  meta?: Record<string, any>;
+  meta?: Record<string, unknown>;
 }
 
 interface DebugState {
@@ -70,7 +72,7 @@ export function recordLog(entry: LogEntry): void {
 }
 
 /** 调试日志（分类为 SYSTEM） */
-export function debugLog(msg: string, meta?: Record<string, any>): void {
+export function debugLog(msg: string, meta?: Record<string, unknown>): void {
   recordLog({ ts: Date.now(), cat: 'SYSTEM', msg, meta });
 }
 
@@ -95,7 +97,7 @@ export function debugTimeEnd(label: string): number {
 export async function debugInvoke<T>(
   name: string,
   fn: () => Promise<T>,
-  meta?: Record<string, any>,
+  meta?: Record<string, unknown>,
 ): Promise<T> {
   if (!useSettingsStore.getState().debugMode) return fn();
   const start = performance.now();
@@ -110,7 +112,7 @@ export async function debugInvoke<T>(
 }
 
 /** 记录生命周期事件 */
-export function debugLifecycle(msg: string, meta?: Record<string, any>): void {
+export function debugLifecycle(msg: string, meta?: Record<string, unknown>): void {
   recordLog({ ts: Date.now(), cat: 'LIFECYCLE', msg, meta });
 }
 
@@ -131,7 +133,7 @@ function fpsLoop(): void {
 
 /** 采样内存 */
 function sampleMemory(): void {
-  const perf = (performance as any).memory;
+  const perf = (performance as PerformanceExt).memory;
   if (perf) {
     state.heapMB = Math.round(perf.usedJSHeapSize / 1024 / 1024 * 10) / 10;
     state.memoryMB = Math.round(perf.totalJSHeapSize / 1024 / 1024 * 10) / 10;
@@ -186,7 +188,7 @@ export async function exportLogs(): Promise<void> {
     system: {
       userAgent: navigator.userAgent,
       screen: `${screen.width}x${screen.height}`,
-      memory: `${Math.round((performance as any).memory?.totalJSHeapSize / 1024 / 1024 || 0)}MB`,
+      memory: `${Math.round(((performance as PerformanceExt).memory?.totalJSHeapSize ?? 0) / 1024 / 1024)}MB`,
     },
     entries: state.logs,
   };

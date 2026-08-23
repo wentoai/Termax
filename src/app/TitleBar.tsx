@@ -7,7 +7,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Icon } from '@iconify/react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { useTerminalStore } from '@/stores/terminalStore';
+import { useTerminalStore, type TabInfo } from '@/stores/terminalStore';
 import { useI18n } from '@/i18n';
 import { ipc } from '@/lib/ipc';
 import type { ConnectionConfig } from '@/lib/ipc';
@@ -175,12 +175,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       <div className="flex items-center" style={{ gap: 1, height: '100%' }}>
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm"
-            className={activeTab?.type === 'transfer' ? 'bg-accent text-accent-foreground' : undefined}
             onClick={() => {
-              if (activeTab?.type === 'transfer') {
-                removeTab(activeTab.id);
-                return;
-              }
+              // 已打开 SFTP：无论当前激活哪个 tab，点击都切换到 SFTP tab（不再关闭）
               const existing = tabs.find(t => t.type === 'transfer');
               if (existing) { setActive(existing.id); if (isSplit) onTabClick?.(existing.id); return; }
               if (activeTab?.type === 'ssh' && activeTab.config) {
@@ -191,7 +187,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             }} />}>
             <Icon icon="solar:folder-with-files-linear" width={18} height={18} />
           </TooltipTrigger>
-          <TooltipContent>{activeTab?.type === 'transfer' ? t('titleBar.closeTab') : t('titleBar.sftpBrowser')}</TooltipContent>
+          <TooltipContent>{t('titleBar.sftpBrowser')}</TooltipContent>
         </Tooltip>
         {activeTab && (
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', height: '100%' }}>
@@ -356,11 +352,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
 /** 单个标签页：支持 dnd-kit 拖拽排序、右键菜单、连接状态指示器 */
 const SortableTab: React.FC<{
-  tab: { id: string; title: string; type: string; connected: boolean; sessionId: string | null; config?: { host?: string } | null };
+  tab: TabInfo;
   isActive: boolean; showClose: boolean; hoveredTab: string | null;
   setHoveredTab: (id: string | null) => void; isSplit: boolean;
   onTabClick?: (id: string) => void;
-  setActive: (id: string) => void; doCloseTab: (tab: any) => void;
+  setActive: (id: string) => void; doCloseTab: (tab: TabInfo) => void;
   setConfirmClose: (v: { id: string; title: string; sessionId: string | null; type: string; action?: 'closeOthers' | 'closeRight' } | null) => void;
   broadcastSelecting: boolean; broadcastActive: boolean; broadcastTargets: Set<string>;
   onToggleBroadcastTarget: (tabId: string) => void;
@@ -369,13 +365,12 @@ const SortableTab: React.FC<{
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id });
   const style: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px', height: 28,
-    borderRadius: 'var(--tx-radius-sm)', cursor: 'grab', fontSize: 12,
+    borderRadius: 'var(--tx-radius-sm)', cursor: 'grab', fontSize: 'var(--tx-font-size-sm)',
     fontWeight: isActive ? 500 : 400,
     color: isActive || hoveredTab === tab.id ? 'var(--tx-text-primary)' : 'var(--tx-text-tertiary)',
     background: isActive ? 'var(--tx-bg-base)' : hoveredTab === tab.id ? 'var(--tx-bg-hover)' : 'transparent',
-    border: isActive ? '1px solid var(--tx-border-light)' : '1px solid transparent',
     whiteSpace: 'nowrap' as const, userSelect: 'none' as const,
-    transition: transition || 'background 0.12s, color 0.12s, border-color 0.12s',
+    transition: transition || 'background 0.12s, color 0.12s',
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     opacity: isDragging ? 0.4 : 1, zIndex: isDragging ? 99 : undefined,
   };

@@ -11,17 +11,30 @@ macOS / Linux 主机上完成的验证步骤。本地已完成的部分见 `READ
 同一 rev（可在仓库 Variables 中设置 `RUNE_REV` 覆盖，但需与 `Cargo.toml` 保持一致）。
 
 升级 Rune 时：更新 `Cargo.toml` 中所有 Rune 依赖的 `rev`，运行 `cargo update -p rune`，
-并同步更新两个发布工作流的默认 rev 与 `docs/RELEASE.md`。
+并同步更新发布工作流的默认 rev 与 `docs/RELEASE.md`。
 
-## 2. 桌面发布 / 应用内更新（`.github/workflows/rune-release.yml`）
+## 2. 统一发布流水线（`.github/workflows/rune-release.yml`）
+
+### 触发方式
+
+- **推送 `main`**：读取 `Cargo.toml` 的 `version`，生成 `rune-v<version>` 标签；若该标签尚不存在，自动构建并发布 GitHub Release。
+- **推送 `rune-v*` 标签**：按该标签构建并发布 Release。
+- **`workflow_dispatch`**：可指定已有标签、`sequence` 与是否创建 Release。
+
+### 更新日志
+
+- 若存在 `docs/release-notes/<tag>.md`，直接作为 Release 说明使用；
+- 否则由 `scripts/release-notes.sh <tag>` 根据上一个 `rune-v*` 标签以来的提交记录，按
+  **新增 / 移除 / 优化 / 重写 / 修复 / 其他** 分类生成；
+- 新版本发布前建议在 `docs/release-notes/rune-v<version>.md` 写入人工整理的结构化更新日志。
 
 ### 必需的 Secrets / Variables
 
 | 名称 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `TERMAX_UPDATE_SIGNING_KEY` | Secret | 是 | base64 编码的 32 字节 Ed25519 签名种子（`rune-update-sign keygen --out seed.txt` 生成文件内容） |
+| `TERMAX_UPDATE_SIGNING_KEY` | Secret | 发布自更新时必填 | base64 编码的 32 字节 Ed25519 签名种子（`rune-update-sign keygen --out seed.txt` 生成文件内容）；未配置时跳过 `latest.json` 生成，安装包仍会发布 |
 | `TERMAX_UPDATE_PUBLIC_KEY` | Variable | 是（随构建内嵌） | 对应的 base64 公钥（`keygen` 输出的 `public_key_base64`），随 `rune bundle` 构建内嵌到应用 |
-| `RUNE_REV` | Variable | 生产必填 | 固定 Rune commit |
+| `RUNE_REV` | Variable | 可选 | 固定 Rune commit，默认与 `Cargo.toml` 固定 rev 一致 |
 | `WINDOWS_SIGN_PFX` / `WINDOWS_SIGN_PFX_PASS` / `WINDOWS_SIGN_SHA1` | Secret | 可选 | Windows Authenticode 签名（未配置时生成未签名包） |
 | `APPLE_SIGN_IDENTITY` / `APPLE_NOTARY_PROFILE`（或 `APPLE_NOTARY_KEY` + `APPLE_NOTARY_KEY_ID` + `APPLE_NOTARY_ISSUER_ID`） | Secret | 可选 | macOS codesign + notarization |
 
@@ -33,15 +46,16 @@ rune-update-sign keygen --out seed.txt
 # 把 public_key_base64 配置为 TERMAX_UPDATE_PUBLIC_KEY（Variable）
 ```
 
-流水线在 `rune-v*` 标签触发：
-1. Windows / Linux / macOS 矩阵运行 `rune bundle`，上传 `.bundle.json` 回执与安装包；
-2. 汇总回执，通过 `rune-update-sign manifest --from-bundle ...` 生成签名 `latest.json`；
-3. 创建 GitHub Release 并上传 `latest.json` 与所有安装包。
+流水线步骤：
+1. `prepare`：解析标签、版本号与清单 sequence，决定是否自动发布；
+2. Windows / Linux / macOS 矩阵运行 `rune bundle`，上传 `.bundle.json` 回执与安装包；
+3. Android 任务构建 `arm64-v8a` + `x86_64` 通用 APK；
+4. `release`：汇总回执，通过 `rune-update-sign manifest --from-bundle ...` 生成签名 `latest.json`（配置签名密钥时），生成结构化更新日志并发布 GitHub Release。
 
-`sequence`：`workflow_dispatch` 输入 `sequence`，必须比上一次发布更大（防回滚校验）。
-应用内更新签名验证失败会直接拒绝更新。
+`sequence`：自动发布使用递增的 workflow run number；`workflow_dispatch` 可输入更大的 `sequence`
+（防回滚校验）。应用内更新签名验证失败会直接拒绝更新。
 
-## 3. Android 构建（`.github/workflows/rune-android.yml`）
+## 3. Android 构建（`.github/workflows/rune-release.yml` 的 `android` 任务）
 
 ### 必需的 Secrets
 
@@ -63,8 +77,8 @@ keytool -genkeypair -v -keystore android-release.jks -alias termax \
 base64 -w0 android-release.jks > android-release.jks.b64
 ```
 
-工作流构建 `arm64-v8a` + `x86_64` 通用 APK，上传 artifact，并在标签 / `workflow_dispatch`
-`publish=true` 时附加到 GitHub Release。
+Android 任务构建 `arm64-v8a` + `x86_64` 通用 APK，上传 artifact，并由 `release` 任务附加到同一个
+GitHub Release。
 
 本地已验证：
 - `cargo check --target x86_64-linux-android`
@@ -77,7 +91,7 @@ base64 -w0 android-release.jks > android-release.jks.b64
 本地桌面发布链路已验证（Windows）：
 - `rune bundle --bin-path target/debug/termax.exe --format win-zip --json` 生成安装包与 `.bundle.json` 回执
 - `rune-update-sign manifest --from-bundle ...` 使用临时 Ed25519 种子生成签名 `latest.json`
-- `.github/workflows/rune-release.yml`、`rune-android.yml` 已通过 YAML 解析校验
+- `.github/workflows/ci.yml`、`rune-release.yml` 已通过 YAML 解析校验
 
 ## 4. macOS / Linux 实机验证清单（尚未在本机执行）
 

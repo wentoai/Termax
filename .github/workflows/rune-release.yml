@@ -1,14 +1,21 @@
 name: Rune Release
 
-# 构建 Termax 的 Rune 原生版本：
-#   1. 三个平台分别执行 `rune bundle`，生成各平台安装包与 `<stem>.bundle.json` 回执；
-#   2. 汇总回执，用 `rune-update-sign manifest --from-bundle ...` 生成 Ed25519 签名清单 `latest.json`；
-#   3. 发布 GitHub Release，并支持通过 `workflow_dispatch` 从已有标签重新生成清单。
+# 统一发布流水线：
+#   1. prepare：读取 Cargo.toml 版本号并决定是否发布（push main 时版本号变化且无对应 tag 才自动发布）；
+#   2. bundle：Windows / Linux / macOS 多平台执行 `rune bundle`，生成安装包与 bundle 回执；
+#   3. android：构建 Android arm64-v8a + x86_64 APK；
+#   4. release：生成签名更新清单 `latest.json`（配置签名密钥时）、结构化更新日志并发布 GitHub Release。
+#
+# 触发方式：
+#   - push 到 main：自动检查版本号，若 `rune-v<version>` 标签不存在则自动打 tag + 发布 Release；
+#   - push tag `rune-v*`：按该 tag 构建并发布；
+#   - workflow_dispatch：可指定已有 tag、manifest sequence 与是否发布 Release。
 #
 # 需要的 Secrets / Variables：
-#   TERMAX_UPDATE_SIGNING_KEY : base64 编码的 32 字节 Ed25519 签名种子（必填，`rune-update-sign keygen --out` 生成）
-#   TERMAX_UPDATE_PUBLIC_KEY  : 对应的 base64 公钥（可选；用于构建期内嵌到应用，或直接配置为仓库 Variable）
-#   RUNE_REV                  : Rune 仓库 commit（可选，默认固定为仓库变量/最新 dev；生产发布请固定 rev）
+#   TERMAX_UPDATE_SIGNING_KEY : base64 编码的 32 字节 Ed25519 签名种子（可选；未配置时跳过 latest.json 生成）
+#   TERMAX_UPDATE_PUBLIC_KEY  : 对应的 base64 公钥（可选；用于构建期内嵌到应用）
+#   RUNE_REV                  : Rune 仓库 commit（可选；默认与 Cargo.toml 固定 rev 一致）
+#   RUNE_ANDROID_KEYSTORE_BASE64 / RUNE_ANDROID_STORE_PASS / RUNE_ANDROID_KEY_ALIAS / RUNE_ANDROID_KEY_PASS
 #
 # 可选签名凭据（不配置则构建未签名安装包，仅用于测试）：
 #   WINDOWS_SIGN_PFX / WINDOWS_SIGN_PFX_PASS / WINDOWS_SIGN_SHA1
@@ -16,11 +23,12 @@ name: Rune Release
 
 on:
   push:
+    branches: [main]
     tags: ['rune-v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: '已有标签（如 rune-v0.1.5），留空则使用当前 ref'
+        description: '已有标签（如 rune-v0.1.5），留空则使用 Cargo.toml 版本号'
         required: false
       sequence:
         description: '清单单调递增序号'
@@ -41,7 +49,74 @@ env:
   APP_CHANNEL: stable
 
 jobs:
+  prepare:
+    name: Prepare release metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      sequence: ${{ steps.meta.outputs.sequence }}
+      should_release: ${{ steps.meta.outputs.should_release }}
+    steps:
+      - name: Checkout Termax
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Resolve tag, version and sequence
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_SEQUENCE: ${{ github.event.inputs.sequence }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          TAG=""
+          SHOULD_RELEASE="true"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG:-}"
+            if [ -z "$TAG" ]; then
+              if [[ "$REF_NAME" == rune-v* ]]; then
+                TAG="$REF_NAME"
+              else
+                TAG="rune-v${CARGO_VERSION}"
+              fi
+            fi
+            SEQUENCE="${INPUT_SEQUENCE:-$RUN_NUMBER}"
+          elif [[ "$REF_NAME" == rune-v* ]]; then
+            TAG="$REF_NAME"
+            SEQUENCE="$RUN_NUMBER"
+          else
+            TAG="rune-v${CARGO_VERSION}"
+            SEQUENCE="$RUN_NUMBER"
+            if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+              echo "Tag ${TAG} already exists; skipping automatic release."
+              SHOULD_RELEASE="false"
+            fi
+          fi
+
+          if [[ "$TAG" != rune-v* ]]; then
+            TAG="rune-v${TAG#v}"
+          fi
+          VERSION="${TAG#rune-v}"
+          VERSION="${VERSION#v}"
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sequence=$SEQUENCE" >> "$GITHUB_OUTPUT"
+          echo "should_release=$SHOULD_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG (version $VERSION, sequence $SEQUENCE, should_release=$SHOULD_RELEASE)"
+
   bundle:
+    name: Bundle ${{ matrix.target }}
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +138,7 @@ jobs:
       - name: Checkout Termax
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Install Rust toolchain
@@ -111,19 +187,99 @@ jobs:
             target/bundle/*
             dist-bundle/*
 
-  manifest:
-    needs: bundle
+  android:
+    name: Android APK
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Termax
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Install Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Kotlin compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends kotlin
+
+      - name: Ensure Android NDK
+        shell: bash
+        run: |
+          if [ -z "${ANDROID_NDK_LATEST_HOME:-}" ] && [ ! -d "${ANDROID_HOME:-/nonexistent}/ndk" ]; then
+            SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_NDK_LATEST_HOME=${ANDROID_NDK_LATEST_HOME:-}"
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+
+      - name: Build Rune CLI
+        shell: bash
+        run: |
+          RUNE_REF="${{ vars.RUNE_REV || '7aaba6d9a315a96c9e5dc25e360af728f40d3a34' }}"
+          cargo install --git https://github.com/anomalyco/rune --rev "$RUNE_REF" rune-cli --locked \
+            || cargo install --git https://github.com/anomalyco/rune --rev "$RUNE_REF" rune-cli
+
+      - name: Build Android APKs
+        env:
+          RUNE_ANDROID_KEYSTORE_BASE64: ${{ secrets.RUNE_ANDROID_KEYSTORE_BASE64 }}
+          RUNE_ANDROID_STORE_PASS: ${{ secrets.RUNE_ANDROID_STORE_PASS }}
+          RUNE_ANDROID_KEY_ALIAS: ${{ secrets.RUNE_ANDROID_KEY_ALIAS }}
+          RUNE_ANDROID_KEY_PASS: ${{ secrets.RUNE_ANDROID_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-android
+          if [ -n "${RUNE_ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${RUNE_ANDROID_STORE_PASS:-}" ]; then
+            echo "$RUNE_ANDROID_KEYSTORE_BASE64" | base64 -d > android-release.keystore
+            export RUNE_ANDROID_KEYSTORE="$PWD/android-release.keystore"
+            rune android build --release --abi arm64-v8a,x86_64 --out-dir dist-android
+          else
+            echo "::warning::缺少 RUNE_ANDROID_KEYSTORE_BASE64 / RUNE_ANDROID_STORE_PASS，回退为 debug 签名构建"
+            rune android build --abi arm64-v8a,x86_64 --out-dir dist-android
+          fi
+          ls -la dist-android
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: termax-android-apk
+          path: dist-android/*.apk
+
+  release:
+    name: Manifest + GitHub Release
+    needs: [prepare, bundle, android]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Termax
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Download all bundle artifacts
+      - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
           path: downloaded
@@ -139,15 +295,15 @@ jobs:
         shell: bash
         env:
           TERMAX_UPDATE_SIGNING_KEY: ${{ secrets.TERMAX_UPDATE_SIGNING_KEY }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-          SEQUENCE: ${{ github.event.inputs.sequence || '1' }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SEQUENCE: ${{ needs.prepare.outputs.sequence }}
         run: |
-          if [ -z "$TERMAX_UPDATE_SIGNING_KEY" ]; then
-            echo "::error::缺少 TERMAX_UPDATE_SIGNING_KEY（base64 Ed25519 签名种子）" >&2
-            exit 1
+          set -euo pipefail
+          if [ -z "${TERMAX_UPDATE_SIGNING_KEY:-}" ]; then
+            echo "::warning::缺少 TERMAX_UPDATE_SIGNING_KEY，跳过签名清单 latest.json（安装包仍会发布）"
+            exit 0
           fi
-          VERSION="${TAG#rune-v}"
-          VERSION="${VERSION#v}"
           mapfile -t RECEIPTS < <(find downloaded -name '*.bundle.json' -print | sort)
           if [ "${#RECEIPTS[@]}" -eq 0 ]; then
             echo "::error::未找到任何 .bundle.json 回执" >&2
@@ -170,9 +326,17 @@ jobs:
       - name: Assemble release files
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p release-assets
-          cp latest.json release-assets/
-          find downloaded -type f \( -name '*.exe' -o -name '*.msix' -o -name '*.zip' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} release-assets/ \;
+          if [ -f latest.json ]; then cp latest.json release-assets/; fi
+          find downloaded -type f \( -name '*.exe' -o -name '*.msix' -o -name '*.zip' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' \) -exec cp {} release-assets/ \;
+          ls -la release-assets
+
+      - name: Generate structured release notes
+        shell: bash
+        run: |
+          bash scripts/release-notes.sh "${{ needs.prepare.outputs.tag }}" > release-notes.md
+          cat release-notes.md
 
       - name: Upload manifest + release assets
         uses: actions/upload-artifact@v4
@@ -184,13 +348,10 @@ jobs:
         if: github.event_name == 'push' || github.event.inputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: Termax Rune ${{ github.event.inputs.tag || github.ref_name }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Termax Rune v${{ needs.prepare.outputs.version }}
+          target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
+          body_path: release-notes.md
           files: release-assets/*
-          body: |
-            ## Termax Rune ${{ github.event.inputs.tag || github.ref_name }}
-
-            原生 Rust / Rune 版本自动构建。
-            应用内更新通过 `latest.json` + Ed25519 签名清单校验更新包。

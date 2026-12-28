@@ -1,0 +1,31 @@
+# Rune CLI 配置（`rune dev` / `rune bundle` / `rune android` 共用）
+# 参考：crates/rune-cli/README.md
+
+[dev]
+package = "termax"
+bin = "termax"
+patch = ["src/app.rs", "src/ui.rs", "src/terminal_view.rs", "src/dialogs.rs"]
+
+[android]
+package = "termax"
+lib_name = "termax"
+manifest = "AndroidManifest.xml"
+res = "res"
+# 默认只构建 x86_64（模拟器）；真机/发布可按需指定多个 ABI：
+# abis = ["arm64-v8a", "x86_64"]
+# 发布可选：compact = true / minify = true / compress_native_libs = true
+
+[bundle]
+package = "termax"
+bin = "termax"
+name = "Termax"
+id = "com.termax.desktop"
+icon = "assets/icon.png"
+copyright = "Copyright © 2026 Termax"
+min_macos = "13.0"
+shortcut_basename = "Termax"
+# 注意：`formats` 必须与目标平台匹配，所以不在此处写死；
+# 发布流水线按平台传 `--format`：
+#   Windows: win-setup,win-zip
+#   macOS:   app,app-zip,dmg
+#   Linux:   appimage,tar-gz,deb

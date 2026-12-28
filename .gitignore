@@ -1,15 +1,22 @@
-# ── Dependencies ──
-node_modules/
-
-# ── Build output ──
-dist/
-dist-ssr/
-src-tauri/target/
-src-tauri/gen/
-
-# ── Rust (keep Cargo.lock — it's an app) ──
-*.rs.bk
+# ── Rust build output ──
+/target/
 *.pdb
+*.rs.bk
+
+# ── Bundle / Android artifacts ──
+/dist-android/
+/dist-bundle/
+android-release.keystore
+
+# ── Local scripts / snapshots / logs ──
+*.log
+check.log
+*-snap.png
+*-demo.png
+*-local.png
+*-modal.png
+local-script.json
+modal-script.json
 
 # ── Environment ──
 .env
@@ -30,17 +37,3 @@ Desktop.ini
 *.swp
 *.swo
 *~
-
-# ── Logs ──
-logs/
-*.log
-npm-debug.log*
-pnpm-debug.log*
-
-# ── Misc ──
-test/
-*.local
-*.suo
-*.ntvs*
-*.njsproj
-*.sln

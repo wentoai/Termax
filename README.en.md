@@ -1,85 +1,98 @@
 <p align="center">
-  <img src="src/assets/app-ico.png" width="100" alt="Termax Logo">
+  <img src="assets/icon.png" width="100" alt="Termax Logo">
 </p>
 
 <h1 align="center">Termax</h1>
 
 <p align="center">
-  A modern SSH terminal client built with Tauri v2
+  A native SSH / local terminal client built with Rune
 </p>
 
 <p align="center">
-  中文 · <a href="./README.md">English</a>
+  <a href="./README.md">中文</a> · English
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Tauri-v2-blue?logo=tauri" alt="Tauri">
-  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react" alt="React">
-  <img src="https://img.shields.io/badge/Rust-1.85-orange?logo=rust" alt="Rust">
+  <img src="https://img.shields.io/badge/Rune-native-2f81f7" alt="Rune">
+  <img src="https://img.shields.io/badge/Rust-2024-orange?logo=rust" alt="Rust">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue" alt="Platform">
   <img src="https://img.shields.io/badge/License-MIT-green" alt="License">
 </p>
 
 <p align="center">
-  <img src=".github/asset/home.png" width="720" alt="Termax Screenshot">
+  <img src="assets/screenshot.png" width="720" alt="Termax Screenshot">
 </p>
 
 ---
 
 ## Features
 
-- **SSH Connections** — Password / Key authentication
-- **SSH Credential Management** — AES-256-GCM encrypted storage, unified key & password management
-- **Bastion Host / Jump Host** — Proxy connections through jump servers
-- **Port Forwarding** — Local / Remote / Dynamic port forwarding
-- **Multi-Tab Terminal** — Drag-to-reorder, context menu, one-click reconnect
-- **SFTP File Browser** — Upload / Download / Chunked transfer with progress / Transfer history / Cancel
-- **Local Terminal** — Windows / macOS / Linux local Shell + WSL support
-- **Split Pane** — Horizontal / Vertical split, flexible switching
-- **Broadcast Input** — Select multiple terminals and sync keyboard input
-- **System Monitoring** — Real-time CPU / Memory / Disk metrics
-- **Debug Panel** — IPC call timing, FPS / Memory metrics, structured log export
-- **Theme System** — Termax Dark / Light, One Dark, Dracula, extensible
-- **Internationalization** — 中文 / English
-- **In-App Updates** — Version detection via GitHub Releases
-
-**Coming Soon:**
-
-- Command Snippets
-- Android Mobile Support
+- **SSH Connections** — Password / key authentication, saved credentials, bastion chains, HTTP & SOCKS5 proxies
+- **Native Terminal Rendering** — Single Rust process with Rune GPU rendering; full ANSI 16/256/TrueColor, CJK, emoji, IME, mouse reporting, bracketed paste, hyperlinks, search and scrollback
+- **Tabs & Splits** — Drag-to-reorder tabs, context menus, one-click reconnect, horizontal/vertical split, broadcast input
+- **SFTP Browser** — Local/remote dual-pane browsing, upload/download with chunked progress and cancel, transfer history, remote editing
+- **Local Terminal** — Native shell on Windows / macOS / Linux plus WSL
+- **Credential Management** — AES-256-GCM encrypted storage for passwords and keys
+- **Port Forwarding** — Local (-L), remote (-R) and dynamic (-D, SOCKS5)
+- **System Monitoring** — CPU / memory / disk / process list polling with process actions (kill / STOP / CONT / renice)
+- **Debug Panel** — FPS / process memory metrics and structured log export
+- **Themes** — Termax Dark / Light, One Dark, Dracula, custom theme and 16-color ANSI palette editor
+- **Internationalization** — Runtime Chinese / English switching
+- **In-App Updates** — Ed25519-signed manifests, resumable downloads and restart handoff
+- **Android** — Responsive mobile layout with SSH, SFTP, local terminal and monitoring
 
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Frontend | React 19 + TypeScript + Tailwind CSS v4 + Zustand + xterm.js |
-| Backend | Rust + Tauri v2 + russh + tokio |
-| Build | Vite 8 + pnpm + GitHub Actions |
+|-------|------------|
+| UI / Rendering | Rune (native GPU rendering, text layout, IME, terminal cell grid) |
+| Language | Rust 2024 edition |
+| Services | tokio + russh + russh-sftp + portable-pty + vt100 |
+| Storage | SQLite (rusqlite) + AES-256-GCM credential encryption |
+| Packaging | `rune bundle` + `rune-update` + GitHub Actions |
 
-## Getting Started
+## Quick Start
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) >= 18
-- [Rust](https://www.rust-lang.org/) >= 1.85
-- [pnpm](https://pnpm.io/) >= 9
+- [Rust](https://www.rust-lang.org/) stable (toolchain pinned in `rust-toolchain.toml`, with `rustfmt` / `clippy`)
+- Windows / macOS / Linux desktop environment
+- Optional: Android SDK, NDK, JDK and Kotlin compiler for Android builds
 
-### Install Dependencies
+Rune is pinned to a fixed git commit in `Cargo.toml` and fetched automatically on first build.
+
+### Run
 
 ```bash
-pnpm install
+git clone https://github.com/openmaxnet/Termax.git
+cd Termax
+cargo run
 ```
 
-### Development & Build Commands
+### Common Commands
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Start dev mode (hot reload) |
-| `pnpm build` | Build frontend (type check + Vite bundle) |
-| `pnpm build:nsis` | Build Windows NSIS installer (`.exe`) |
-| `pnpm build:msi` | Build Windows MSI installer |
-| `pnpm build:portable` | Build Windows portable (no installer) |
-| `pnpm lint` | ESLint code check |
-| `pnpm gen:installer-assets` | Generate installer bitmap assets |
+| `cargo run` | Launch the Termax desktop app |
+| `cargo test` | Run unit tests |
+| `cargo clippy --all-targets -- -D warnings` | Clippy checks (CI gate) |
+| `cargo fmt --all -- --check` | Format check (CI gate) |
+| `cargo run -- --scene demo --snap demo.png` | Headless snapshot: terminal demo |
+| `cargo run -- --scene sftp --snap sftp.png` | Headless snapshot: SFTP demo |
+| `rune bundle --format win-setup,win-zip --json` | Build Windows installer and portable zip |
+| `rune android build --abi arm64-v8a,x86_64` | Build Android APKs |
+
+### Packaging & Release
+
+Install the pinned Rune CLI and bundle:
+
+```bash
+cargo install --git https://github.com/anomalyco/rune \
+  --rev 7aaba6d9a315a96c9e5dc25e360af728f40d3a34 rune-cli
+rune bundle --format win-setup,win-zip --json
+```
+
+See [docs/RELEASE.md](./docs/RELEASE.md) for release pipelines, signed manifests, update keys and required Secrets / Variables.
 
 ## Download
 
@@ -87,50 +100,59 @@ Download the latest release from [GitHub Releases](https://github.com/openmaxnet
 
 | Platform | Format | Status |
 |----------|--------|--------|
-| Windows | `.exe` installer / Portable | ✅ Supported |
-| macOS | `.dmg` | 🚧 Coming soon |
-| Linux | `.deb` / `.AppImage` | 🚧 Coming soon |
+| Windows | `.exe` setup / portable `.zip` | ✅ Supported |
+| macOS | `.dmg` / `.app.zip` | 🚧 Pipeline configured, pending signing/notarization verification |
+| Linux | `.deb` / `.AppImage` / `.tar.gz` | 🚧 Pipeline configured, pending on-device verification |
+| Android | `.apk` (arm64-v8a / x86_64) | 🧪 Verified on emulator, CI pipeline configured |
+
+The Windows setup wizard supports custom install directory, desktop shortcut, launch-after-install and clean uninstall without administrator privileges.
 
 ## Project Structure
 
 ```
 Termax/
-├── src-tauri/                # Rust backend
-│   ├── src/
-│   │   ├── commands/         # Tauri IPC commands (thin layer)
-│   │   ├── ssh/              # SSH business logic
-│   │   ├── sftp/             # SFTP file operations
-│   │   ├── local/            # Local terminal PTY
-│   │   ├── monitor/          # System monitoring
-│   │   └── storage/          # Persistent storage (SQLite)
-│   └── Cargo.toml
-├── src/                      # React frontend
-│   ├── app/                  # App shell (TitleBar / Sidebar / StatusBar)
-│   ├── features/             # Feature modules
-│   │   ├── terminal/         # Terminal
-│   │   ├── connection/       # Connection management
-│   │   ├── credential/       # SSH credential management
-│   │   ├── sftp/             # SFTP file browser
-│   │   ├── monitoring/       # System monitoring
-│   │   └── settings/         # Settings
-│   ├── ui/                   # Reusable UI components (T prefix)
-│   ├── hooks/                # Reusable Hooks
-│   ├── stores/               # Zustand state management
-│   ├── lib/                  # Utilities + IPC interface layer
-│   ├── i18n/                 # Internationalization
-│   └── themes/               # Terminal color schemes
-├── .github/workflows/        # GitHub Actions CI/CD
-└── package.json
+├── src/
+│   ├── main.rs / lib.rs      # Entry point, module declarations, startup, Android JNI
+│   ├── app/                  # State, state actions, lifecycle, demo scenes, root view
+│   ├── ui/                   # Title bar, sidebar, status bar, main area, menus, modals, widgets, inputs
+│   ├── dialogs/              # Connection dialog, QuickPanel, pickers, settings
+│   ├── manager_views/        # Connection / credential / bastion / proxy management
+│   ├── sftp_view/            # SFTP dual-pane browser, transfer history and prompts
+│   ├── terminal/             # VT parsing core, grid renderer, input encoding
+│   ├── terminal_view/        # Terminal layout and interaction
+│   ├── tools_views/          # Port forwarding, monitoring, debug panel, process menu
+│   ├── update/               # rune-update integration and update state
+│   ├── win_setup/            # Custom Windows setup wizard
+│   ├── ssh/ sftp/ local/ monitor/ storage/  # Services and persistence
+│   ├── theme.rs / tokens.rs / icons.rs / i18n.rs / prefs.rs
+├── assets/                   # App icons, Windows manifest and screenshot
+├── docs/                     # Architecture, design tokens and release docs
+├── res/                      # Android resources
+├── AndroidManifest.xml
+├── Cargo.toml / Cargo.lock / build.rs / rune.toml
+├── rustfmt.toml / clippy.toml / rust-toolchain.toml
+└── .github/workflows/        # CI, desktop release and Android pipelines
 ```
 
-## Development Guide
+## Development
 
-### Code Standards
+- Architecture & layering: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- Design tokens: [docs/DESIGN_TOKENS.md](./docs/DESIGN_TOKENS.md)
+- Release & verification checklist: [docs/RELEASE.md](./docs/RELEASE.md)
+- Coding conventions: [AGENTS.md](./AGENTS.md)
 
-- See [CLAUDE.md](./CLAUDE.md) for the full coding standards
-- CSS variables use the `--tx-` prefix
-- Reusable UI components use the `T` prefix, placed in `src/ui/`
-- IPC calls go through the `ipc` object, never call `invoke()` directly
+Key conventions:
+
+- Views build Rune elements from `State` and design tokens only; business logic lives in `ssh/`, `sftp/`, `local/`, `monitor/`, `storage/` services.
+- All single-line inputs use `single_line()` from `src/ui/input.rs` for vertical centering and consistent placeholder fonts.
+- Chinese comments explain “why” and constraints; module headers use `//!`.
+- Before submitting, pass `fmt`, `clippy -D warnings` and `cargo test`.
+
+Headless script example:
+
+```bash
+cargo run -- --script local-script.json --realtime --at 5 --snap local.png --size 1100x720
+```
 
 ## License
 

@@ -13,11 +13,11 @@ macOS / Linux 主机上完成的验证步骤。本地已完成的部分见 `READ
 升级 Rune 时：更新 `Cargo.toml` 中所有 Rune 依赖的 `rev`，运行 `cargo update -p rune`，
 并同步更新发布工作流的默认 rev 与 `docs/RELEASE.md`。
 
-## 2. 统一发布流水线（`.github/workflows/rune-release.yml`）
+## 2. Windows 自动发布流水线（`.github/workflows/rune-release.yml`）
 
 ### 触发方式
 
-- **推送 `main`**：读取 `Cargo.toml` 的 `version`，生成 `rune-v<version>` 标签；若该标签尚不存在，自动构建并发布 GitHub Release。
+- **推送 `main`**：读取 `Cargo.toml` 的 `version`，生成 `rune-v<version>` 标签；若该标签尚不存在，自动构建 Windows 安装包与便携包并发布 GitHub Release。
 - **推送 `rune-v*` 标签**：按该标签构建并发布 Release。
 - **`workflow_dispatch`**：可指定已有标签、`sequence` 与是否创建 Release。
 
@@ -48,14 +48,15 @@ rune-update-sign keygen --out seed.txt
 
 流水线步骤：
 1. `prepare`：解析标签、版本号与清单 sequence，决定是否自动发布；
-2. Windows / Linux / macOS 矩阵运行 `rune bundle`，上传 `.bundle.json` 回执与安装包；
-3. Android 任务构建 `arm64-v8a` + `x86_64` 通用 APK；
-4. `release`：汇总回执，通过 `rune-update-sign manifest --from-bundle ...` 生成签名 `latest.json`（配置签名密钥时），生成结构化更新日志并发布 GitHub Release。
+2. `bundle`：Windows runner 运行 `rune bundle --format win-setup,win-zip`，上传 `.bundle.json` 回执、安装包与便携包；
+3. `release`：汇总回执，通过 `rune-update-sign manifest --from-bundle ...` 生成签名 `latest.json`（配置签名密钥时），生成结构化更新日志并发布 GitHub Release。
+
+> 当前自动 Release 只构建 Windows 产物；Linux / macOS / Android 可在对应平台本地构建，暂未纳入自动发布矩阵。
 
 `sequence`：自动发布使用递增的 workflow run number；`workflow_dispatch` 可输入更大的 `sequence`
 （防回滚校验）。应用内更新签名验证失败会直接拒绝更新。
 
-## 3. Android 构建（`.github/workflows/rune-release.yml` 的 `android` 任务）
+## 3. Android 本地构建
 
 ### 必需的 Secrets
 
@@ -77,8 +78,7 @@ keytool -genkeypair -v -keystore android-release.jks -alias termax \
 base64 -w0 android-release.jks > android-release.jks.b64
 ```
 
-Android 任务构建 `arm64-v8a` + `x86_64` 通用 APK，上传 artifact，并由 `release` 任务附加到同一个
-GitHub Release。
+Android 可本地执行 `rune android build --abi arm64-v8a,x86_64` 构建通用 APK（当前未纳入自动 Release 流水线）。
 
 本地已验证：
 - `cargo check --target x86_64-linux-android`

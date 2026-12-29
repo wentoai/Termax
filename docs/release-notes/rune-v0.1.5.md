@@ -12,7 +12,7 @@ Termax 原生 Rust / Rune 版本首个正式发布：移除 Tauri + WebView + Re
 - **调试面板**：FPS、进程内存指标与结构化日志导出。
 - **主题与自定义**：Termax Dark / Light、One Dark、Dracula、自定义主题与 16 色 ANSI 调色板编辑器。
 - **应用内更新**：Ed25519 签名清单校验、断点分块下载、重启安装交接。
-- **Android 支持**：移动端自适应界面、Android 构建配置与 APK 发布流水线。
+- **Android 支持**：移动端自适应界面与 Android 构建配置（支持本地构建 APK）。
 - **Windows 安装向导**：自绘无边框安装向导，支持选择安装目录、桌面快捷方式、安装后启动、卸载清理，自动嵌入应用图标并适配高 DPI。
 - **完整文档**：新增 `docs/ARCHITECTURE.md`、`docs/DESIGN_TOKENS.md`、`docs/RELEASE.md`、`README.en.md` 与 MIT `LICENSE`。
 
@@ -49,6 +49,6 @@ Termax 原生 Rust / Rune 版本首个正式发布：移除 Tauri + WebView + Re
 
 ## 构建与发布
 
-- GitHub Actions 统一发布流水线：推送 `main` 且版本号变化时自动创建 `rune-v*` 标签与 Release，也支持手动触发与标签触发。
-- 自动构建 Windows 安装包 / 便携包、macOS `.dmg` / `.app.zip`、Linux `.deb` / `.AppImage` / `.tar.gz` 与 Android APK。
+- GitHub Actions 自动发布流水线：推送 `main` 且版本号变化时自动创建 `rune-v*` 标签与 Release，也支持手动触发与标签触发。
+- 自动构建 Windows 安装包 / 便携包并发布 GitHub Release（Linux / macOS / Android 可本地构建，暂未纳入自动发布）。
 - 自动生成 `latest.json` 签名清单（配置签名密钥时）并附带结构化更新日志。

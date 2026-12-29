@@ -101,9 +101,9 @@ rune bundle --format win-setup,win-zip --json
 | 平台 | 格式 | 状态 |
 |------|------|------|
 | Windows | `.exe` 安装向导 / 便携 `.zip` | ✅ 已支持 |
-| macOS | `.dmg` / `.app.zip` | 🚧 流水线已配置，待签名与公证验证 |
-| Linux | `.deb` / `.AppImage` / `.tar.gz` | 🚧 流水线已配置，待实机验证 |
-| Android | `.apk`（arm64-v8a / x86_64） | 🧪 模拟器验证通过，CI 流水线已配置 |
+| macOS | `.dmg` / `.app.zip` | 🚧 可本地构建，暂未纳入自动发布 |
+| Linux | `.deb` / `.AppImage` / `.tar.gz` | 🚧 可本地构建，暂未纳入自动发布 |
+| Android | `.apk`（arm64-v8a / x86_64） | 🧪 模拟器验证通过，可本地构建 |
 
 Windows 安装向导支持自定义安装目录、桌面快捷方式、安装后启动与卸载清理，无需管理员权限。
 

@@ -101,9 +101,9 @@ Download the latest release from [GitHub Releases](https://github.com/openmaxnet
 | Platform | Format | Status |
 |----------|--------|--------|
 | Windows | `.exe` setup / portable `.zip` | ✅ Supported |
-| macOS | `.dmg` / `.app.zip` | 🚧 Pipeline configured, pending signing/notarization verification |
-| Linux | `.deb` / `.AppImage` / `.tar.gz` | 🚧 Pipeline configured, pending on-device verification |
-| Android | `.apk` (arm64-v8a / x86_64) | 🧪 Verified on emulator, CI pipeline configured |
+| macOS | `.dmg` / `.app.zip` | 🚧 Buildable locally, not yet in automated release |
+| Linux | `.deb` / `.AppImage` / `.tar.gz` | 🚧 Buildable locally, not yet in automated release |
+| Android | `.apk` (arm64-v8a / x86_64) | 🧪 Verified on emulator, buildable locally |
 
 The Windows setup wizard supports custom install directory, desktop shortcut, launch-after-install and clean uninstall without administrator privileges.
 
